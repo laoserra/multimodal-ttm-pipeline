@@ -1,33 +1,39 @@
+# R/00_add_pop_ttwa.R
 
-# Include total population to 2011 TTWA geometries 
-
-
-# Date: 2023-06-15
+# Includes total population to 2011 TTWA geometries 
 
 # Packages
+library(yaml)
 library(sf)
 library(tidyverse)
+
+# Read configuration
+config <- yaml::read_yaml("config.yml")
 
 # Read data ---------------------------------------------------------------
 
 
 # TTWA geoms
-ttwa <- st_read('data/uk_gov/Travel_to_Work_Areas_Dec_2011/TTWA_2011_UK_BFE_V3.shp')
+ttwa <- st_read(config$paths$input$ttwa_shapefile)
 # Read LSOA centroids
-centroids <- st_read("data/centroids/gb_lsoa_centroid2011.gpkg")
+centroids <- st_read(config$paths$input$centroids_gpkg)
 # Read Population
-population_gb <- read_csv('data/population/population_gb.csv')
+population_gb <- read_csv(config$paths$input$population_csv)
 
 
 # Join population to TTWA -------------------------------------------------
 
-# Col names tolower
+# Col names to lowercase
 ttwa <- ttwa %>% 
   rename_with(tolower, everything())
 
 # Join population figures to centroids
-centroids <- 
-  left_join(centroids, population_gb, by = c('geo_code' = 'datazone2011code'))
+centroids <- left_join(
+  centroids,
+  population_gb,
+  by = setNames(config$columns$join_centroids, config$columns$join_population)
+)
+
 # Spatially join TTWA to centroids
 centroids <- st_join(centroids, ttwa)
 
@@ -42,4 +48,8 @@ ttwa <- ttwa %>%
   left_join(pop_ttwa, by = 'ttwa11cd')
 
 # Save ttwa including population
-st_write(ttwa, 'data/uk_gov/ttwa2011_pop.gpkg')
+st_write(
+  ttwa,
+  config$paths$output_gpkg,
+  delete_dsn = config$settings$overwrite_output
+)

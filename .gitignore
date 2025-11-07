@@ -1,6 +1,32 @@
-.Rproj.user
-.Rhistory
-.RData
-.Ruserdata
-tmp
-hs_err_pid10752.log
+# Ignore everything by default
+**
+
+# Allow directories so Git can traverse them
+!*/
+
+# Keep Python files
+!*.py
+
+# Keep R files
+!*.R
+
+# Keep markdown files
+!*.md
+
+# Keep .gitignore itself
+!.gitignore
+
+# Keep bash files
+!*.sh
+
+# Keep configuration files
+!*.yaml
+
+# Keep License file
+!LICENSE
+
+# Ignore __pycache__ directories
+__pycache__/
+
+# Includes all txt files
+!*.txt

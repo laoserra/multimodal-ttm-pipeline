@@ -1,0 +1,67 @@
+workflow:
+  name: lsoa_dz_ttm
+  description: Full LSOA (England/Wales 2021) and DataZone (Scotland 2022) TTM workflow
+
+  # ---------------------------
+  # 1. Geospatial data
+  # ---------------------------
+  geodata:
+    lsoa:
+      - name: download_lsoa_2021_eng_wales
+        description: Download LSOA boundaries for England & Wales (2021)
+        output: data/lsoa_2021/*.shp
+      - name: preprocess_lsoa_shapefiles
+        input: data/lsoa_2021/*.shp
+        output: data/centroids/lsoa_2021_centroids.gpkg
+    datazone:
+      - name: download_datazone_2022_scotland
+        description: Download Scottish DataZones (2022)
+        output: data/datazone_2022/*.shp
+      - name: preprocess_datazone_shapefiles
+        input: data/datazone_2022/*.shp
+        output: data/centroids/datazone_2022_centroids.gpkg
+    centroids:
+      - name: merge_centroids
+        input:
+          - data/centroids/lsoa_2021_centroids.gpkg
+          - data/centroids/datazone_2022_centroids.gpkg
+        output: data/centroids/gb_lsoa_dz_centroids.gpkg
+
+  # ---------------------------
+  # 2. Network preparation
+  # ---------------------------
+  network:
+    osm:
+      - name: download_osm
+        url: https://download.geofabrik.de/europe/great-britain-latest.osm.pbf
+        input: data/osm/great-britain-latest.osm.pbf
+        output: data/osm/great-britain-light.osm.pbf
+    gtfs:
+      bods:
+        - name: prepare_bods_gtfs
+          input: data/timetable/busopendata/*.zip
+          output: router/busopendata/
+      atoc:
+        - name: prepare_atoc_gtfs
+          input: data/timetable/atoc/*.zip
+          output: router/atoc/
+
+  # ---------------------------
+  # 3. Travel Time Matrices (TTM)
+  # ---------------------------
+  ttm:
+    bike:
+      - name: compute_bike_ttm
+        script: 06_ttm_lsoa_bike.R
+        input: data/centroids/gb_lsoa_dz_centroids.gpkg
+        output: output/ttm/lsoa/ttm_bike/*.parquet
+    walk:
+      - name: compute_walk_ttm
+        script: 07_ttm_lsoa_walk.R
+        input: data/centroids/gb_lsoa_dz_centroids.gpkg
+        output: output/ttm/lsoa/ttm_walk/*.parquet
+    transit:
+      - name: compute_transit_ttm
+        script: 08_ttm_lsoa.R
+        input: data/centroids/gb_lsoa_dz_centroids.gpkg
+        output: output/ttm/lsoa/ttm_pt/*.parquet

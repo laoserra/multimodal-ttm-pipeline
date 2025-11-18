@@ -1,0 +1,10 @@
+- id: STOP001
+  code: ABC
+  name: Example Station
+  lon: -0.123
+  lat: 51.456
+- id: STOP002
+  code: DEF
+  name: Another Station
+  lon: -0.234
+  lat: 51.567

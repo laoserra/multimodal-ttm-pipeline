@@ -81,26 +81,11 @@ UK2GTFS::gtfs_validate_internal(ttis662)
 # Warning messages:
 #   1: In UK2GTFS::gtfs_validate_internal(ttis662) : NA values in stops
 
-
 ## Force valid. This function does not fix problems it just removes them
 ttis_gtfs <- UK2GTFS::gtfs_force_valid(ttis662)
 ## Compare original and valid
 # Find difference
 map2(ttis662, ttis_gtfs, identical)
-# No differences
-# # Stop times not included in GTFS version
-# anti_join(ttis662$stop_times, ttis_gtfs$stop_times)
-
-# # Check context of missing stops 
-# stops_missing <- ttis662$stop_times %>% 
-#   filter(trip_id == 92114) %>% 
-#   pull(stop_id)
-# # Map stations around missing stop
-# ttis662$stops %>% 
-#   filter(stop_id %in% stops_missing) %>% 
-#   st_as_sf(coords = c('stop_lon', 'stop_lat'), crs = 4326) %>% 
-#   mapview()
-
 
 ## Write as GTFS
 UK2GTFS::gtfs_write(
@@ -113,110 +98,6 @@ UK2GTFS::gtfs_write(
 rm(list = ls())
 gc(reset = TRUE)
 
-
-
-# Transform Traveline data ------------------------------------------------
-
-# Cores
-n_cores <- parallel::detectCores() - 1
-# Date of feeds
-date_feed <- "20230307"
-
-# Output GTFS dir
-out_dir <- paste0("data/timetable/traveline/", date_feed, '/gtfs/')
-dir.create(out_dir)
-
-# List of TXC feeds by region
-list_feeds <- list.files(
-  paste0("data/timetable/traveline/", date_feed), 
-  recursive = TRUE,
-  pattern = 'zip$', 
-  full.names = TRUE
-)
-
-# GTFS validator
-validator_path <- download_validator(out_dir)
-
-# Run the for loop
-for (feed in list_feeds) {
-  
-  # Folder for feed
-  feed_path <- paste0(out_dir, sub("\\.zip", '', basename(feed)), '/')
-  dir.create(feed_path)
-  # Feed name
-  feed_name <- paste0(sub("\\.zip", '', basename(feed)), ".gtfs")
-  # Prelim name
-  name_prel <- paste0('prelim-', feed_name)
-  
-  # Transform TXC to GTFS
-  tline_gtfs <- UK2GTFS::transxchange2gtfs(
-    path_in = feed,
-    scotland = 'auto',
-    ncores = n_cores, 
-    force_merge = TRUE,
-    silent = FALSE
-  )
-  
-  # Write preliminary feed
-  UK2GTFS::gtfs_write(
-    gtfs = tline_gtfs,
-    folder = feed_path, 
-    name = name_prel
-  )
-  
-  # Validate preliminary output
-  gtfstools::validate_gtfs(
-    gtfs = paste0(feed_path, name_prel, '.zip'), 
-    output_path = feed_path,
-    validator_path = validator_path, 
-    html_preview = FALSE,
-    overwrite = TRUE
-  )
-  
-  # Make valid
-  tline_gtfs <- UK2GTFS::gtfs_force_valid(tline_gtfs)
-  
-  # Write valid feed
-  UK2GTFS::gtfs_write(
-    gtfs = tline_gtfs,
-    folder = feed_path, 
-    name = feed_name
-  )
-}
-
-
-# Merge traveline GTFS ----------------------------------------------------
-
-# Traveline files
-traveline_gtfs_dirs <- 
-  list.files(
-    paste0("data/timetable/traveline/", date_feed),
-    pattern = "gtfs\\.zip",
-    recursive = TRUE,
-    full.names = TRUE
-  )
-traveline_gtfs_dirs <- traveline_gtfs_dirs[!grepl("prelim", traveline_gtfs_dirs)]
-
-# Read traveline files
-traveline_list <- lapply(traveline_gtfs_dirs, UK2GTFS::gtfs_read)
-
-
-# # Merge
-# traveline_all <- UK2GTFS::gtfs_merge(traveline_list, force = TRUE)
-# # Warning message:
-# #   In UK2GTFS::gtfs_merge(traveline_list, force = TRUE) :
-# #   Duplicated Agency IDs 1 3 DC 2 4 SPCT STOT CTG RRS A2BR ARBB ARHE GLAR MKEN MN OBUS RRCT SK SV SWC NWPT DGC ATL WCT SCR 7778462 7778466 7778487 7778489 7778497 7778499 7778505 7778536 ACT HDT HG RS ST STL STN will be merged
-# 
-# # Create dir
-# all_dir <- paste0("data/timetable/traveline/", date_feed, '/gtfs/all/')
-# dir.create(all_dir)
-# 
-# # Write merged feed
-# UK2GTFS::gtfs_write(
-#   gtfs = traveline_all,
-#   folder = all_dir, 
-#   name = 'all.gtfs'
-# )
 
 # Re-write Bus Open Data feed ---------------------------------------------
 

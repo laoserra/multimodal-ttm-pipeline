@@ -42,40 +42,72 @@ read_extra_stops <- function(extra_stops_list) {
 
 # Generate GTFS output filename from input file
 make_gtfs_filename <- function(path_in) {
-  paste0(tools::file_path_sans_ext(basename(path_in)), ".gtfs.zip")
+  paste0(tools::file_path_sans_ext(basename(path_in)), ".gtfs")
 }
 
 # Process a single ATOC file
-process_atoc_file <- function(path_in, locations_sf, shapes = TRUE, n_cores = 1, output_dir) {
-  message("Processing ATOC file: ", path_in)
+process_atoc_file <- function(path_in, locations_sf, shapes = TRUE, n_cores = 1,
+                              output_dir, log_dir) {
+  message("── Processing ATOC file: ", basename(path_in))
 
-  # Convert to GTFS
-  ttis_gtfs <- UK2GTFS::atoc2gtfs(
-    path_in = path_in,
-    shapes = shapes,
-    locations = locations_sf,
-    ncores = n_cores
-  )
+  # Prepare output base name (no .zip)
+  out_base <- make_gtfs_filename(path_in)
 
-  # Validate internal consistency
-  UK2GTFS::gtfs_validate_internal(ttis_gtfs)
+  # ----- LOG DIRECTORY -----
+  if (!dir.exists(log_dir)) dir.create(log_dir, recursive = TRUE)
 
-  # Force valid GTFS
-  ttis_gtfs <- UK2GTFS::gtfs_force_valid(ttis_gtfs)
+  log_file <- file.path(log_dir, "atoc_processing.log")
 
-  # Output file name follows input filename
-  out_file <- file.path(output_dir, make_gtfs_filename(path_in))
+  log_append <- function(msg) {
+    cat(paste0(Sys.time(), " - ", msg, "\n"), file = log_file, append = TRUE)
+  }
 
-  # Write GTFS output
-  UK2GTFS::gtfs_write(
-    ttis_gtfs,
-    folder = output_dir,
-    name = basename(out_file)
-  )
+  # ---- Main processing block ----
+  result <- tryCatch({
 
-  message("✅ Finished: ", out_file)
+    # Convert to GTFS (catch warnings)
+    ttis_gtfs <- withCallingHandlers(
+      UK2GTFS::atoc2gtfs(
+        path_in   = path_in,
+        shapes    = shapes,
+        locations = locations_sf,
+        ncores    = n_cores
+      ),
+      warning = function(w) {
+        msg <- paste("Warning in", basename(path_in), ":", conditionMessage(w))
+        message("  WARNING: ", msg)
+        log_append(msg)
+        invokeRestart("muffleWarning")
+      }
+    )
 
-  invisible(out_file)
+    # Validate and repair GTFS
+    UK2GTFS::gtfs_validate_internal(ttis_gtfs)
+    ttis_gtfs <- UK2GTFS::gtfs_force_valid(ttis_gtfs)
+
+    # Write GTFS — `.zip` added automatically
+    UK2GTFS::gtfs_write(
+      ttis_gtfs,
+      folder = output_dir,
+      name   = out_base
+    )
+
+    out_zip <- paste0(out_base, ".zip")
+    message("  ✔ Finished: ", file.path(output_dir, out_zip))
+    log_append(paste("SUCCESS:", basename(path_in), "→", out_zip))
+
+    list(success = TRUE, file = out_zip, error = NULL)
+
+  }, error = function(e) {
+
+    msg <- paste("ERROR in", basename(path_in), ":", conditionMessage(e))
+    message(" ERROR: ", msg)
+    log_append(msg)
+
+    list(success = FALSE, file = NULL, error = conditionMessage(e))
+  })
+
+  invisible(result)
 }
 
 # -------------------------
@@ -84,11 +116,12 @@ process_atoc_file <- function(path_in, locations_sf, shapes = TRUE, n_cores = 1,
 
 main <- function(cfg) {
   # Navigate into workflow YAML
-  atoc_cfg <- cfg$network$gtfs$atoc
+  atoc_cfg <- cfg$pipeline$network$gtfs$atoc
 
   # --- Validate folder paths ---
   input_dir <- here(atoc_cfg$input_dir)
   output_dir <- here(atoc_cfg$output_dir)
+  log_dir <- here(cfg$pipeline$log_dir)
 
   if (!dir.exists(input_dir)) {
     stop("Input directory does not exist: ", input_dir)
@@ -99,18 +132,32 @@ main <- function(cfg) {
   }
 
   # Extra stops
-  extra_stops_list <- yaml::read_yaml(here(atoc_cfg$extra_stops_file))
-  extra_stops_sf <- read_extra_stops(extra_stops_list)
+  extra_stops_list <- atoc_cfg$extra_stops_file
+  extra_stops_sf <- if (!is.null(extra_stops_list)) {
+    extra_stops_list <- yaml::read_yaml(here(extra_stops_list))
+    read_extra_stops(extra_stops_list)
+  } else {
+    sf::st_sf(
+      tibble(
+        stop_id = character(),
+        stop_code = character(),
+        stop_name = character(),
+        stop_lon = double(),
+        stop_lat = double()
+      )
+    )
+  }
 
   # Merge with tiplocs if provided
-  tiplocs_extra <- if (!is.null(atoc_cfg$tiplocs_file)) {
-    tiplocs <- readRDS(cfg$tiplocs_file) # assume pre-loaded RDS of tiplocs
+  tiplocs_file <- atoc_cfg$tiplocs_file
+  tiplocs_extra <- if (!is.null(tiplocs_file)) {
+    tiplocs <- readRDS(here(tiplocs_file)) # assume pre-loaded RDS of tiplocs
     bind_rows(tiplocs, extra_stops_sf)
   } else {
     extra_stops_sf
   }
 
-  # Determine number of cores
+  # Determine number of cores (use all but one core if n_cores not set)
   n_cores <- atoc_cfg$n_cores %||% (parallel::detectCores() - 1)
 
   # --- Find all ATOC zip files in input_dir ---
@@ -134,7 +181,8 @@ main <- function(cfg) {
       locations_sf = tiplocs_extra,
       shapes       = atoc_cfg$shapes %||% TRUE,
       n_cores      = n_cores,
-      output_dir   = output_dir
+      output_dir   = output_dir,
+      log_dir      = log_dir
     )
   )
 

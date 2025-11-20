@@ -1,10 +1,31 @@
-- id: STOP001
-  code: ABC
-  name: Example Station
-  lon: -0.123
-  lat: 51.456
-- id: STOP002
-  code: DEF
-  name: Another Station
-  lon: -0.234
-  lat: 51.567
+# config/extra_stops.yaml
+---
+- id: "WBRNPKS"
+  code: "WBRNPKCS"
+  name: "Westbourne Park Carriage Sidings"
+  lon: -0.201175
+  lat: 51.520894
+
+- id: "RHUM"
+  code: "NA_character_"
+  name: "Rum Ferry Terminal"
+  lon: -6.265116
+  lat: 57.010849
+
+- id: "MUCK"
+  code: "NA_character_"
+  name: "Muck Ferry Terminal"
+  lon: -6.226735
+  lat: 56.833650
+
+- id: "EIGG"
+  code: "NA_character_"
+  name: "Eigg Pier"
+  lon: -6.127477
+  lat: 56.879621
+
+- id: "CANNA"
+  code: "NA_character_"
+  name: "Canna Ferry Terminal"
+  lon: -6.490809
+  lat: 57.055999

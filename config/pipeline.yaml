@@ -1,53 +1,63 @@
+# config/pipeline.yaml
+---
 pipeline:
-  name: lsoa_dz_ttm
-  description: Full LSOA (England/Wales 2021) and DataZone (Scotland 2022) TTM workflow
+  name: "lsoa_dz_ttm"
+  description: >
+    "Full LSOA (England/Wales 2021) and DataZone (Scotland 2022) TTM workflow"
+  log_dir: "logs/"
 
   # ---------------------------
   # 1. Geospatial data
   # ---------------------------
   geodata:
     lsoa:
-      - name: download_lsoa_2021_eng_wales
-        description: Download LSOA boundaries for England & Wales (2021)
-        output: data/lsoa_2021/*.shp
-      - name: preprocess_lsoa_shapefiles
-        input: data/lsoa_2021/*.shp
-        output: data/centroids/lsoa_2021_centroids.gpkg
+      - name: "download_lsoa_2021_eng_wales"
+        description: "Download LSOA boundaries for England & Wales (2021)"
+        output: "data/lsoa_2021/*.shp"
+
+      - name: "preprocess_lsoa_shapefiles"
+        input: "data/lsoa_2021/*.shp"
+        output: "data/centroids/lsoa_2021_centroids.gpkg"
+
     datazone:
-      - name: download_datazone_2022_scotland
-        description: Download Scottish DataZones (2022)
-        output: data/datazone_2022/*.shp
-      - name: preprocess_datazone_shapefiles
-        input: data/datazone_2022/*.shp
-        output: data/centroids/datazone_2022_centroids.gpkg
+      - name: "download_datazone_2022_scotland"
+        description: "Download Scottish DataZones (2022)"
+        output: "data/datazone_2022/*.shp"
+
+      - name: "preprocess_datazone_shapefiles"
+        input: "data/datazone_2022/*.shp"
+        output: "data/centroids/datazone_2022_centroids.gpkg"
+
     centroids:
-      - name: merge_centroids
+      - name: "merge_centroids"
         input:
-          - data/centroids/lsoa_2021_centroids.gpkg
-          - data/centroids/datazone_2022_centroids.gpkg
-        output: data/centroids/gb_lsoa_dz_centroids.gpkg
+          - "data/centroids/lsoa_2021_centroids.gpkg"
+          - "data/centroids/datazone_2022_centroids.gpkg"
+        output: "data/centroids/gb_lsoa_dz_centroids.gpkg"
 
   # ---------------------------
   # 2. Network preparation
   # ---------------------------
   network:
     osm:
-      name: download_osm
-      url: https://download.geofabrik.de/europe/great-britain-latest.osm.pbf
-      input_file: data/osm/great-britain-latest.osm.pbf
-      output_file: data/osm/great-britain-light.osm.pbf
+      name: "download_osm"
+      url: "https://download.geofabrik.de/europe/great-britain-latest.osm.pbf"
+      input_file: "data/osm/great-britain-latest.osm.pbf"
+      output_file: "data/osm/great-britain-light.osm.pbf"
+
     gtfs:
       bods:
-        name: prepare_bods_gtfs
-        input_dir: data/timetable/busopendata/
-        output_dir: router/busopendata/
+        name: "prepare_bods_gtfs"
+        input_dir: "data/timetable/busopendata/"
+        output_dir: "router/busopendata/"
+
       atoc:
-        name: prepare_atoc_gtfs
-        input_dir: data/timetable/atoc/  # folder with ATOC zip files
-        output_dir: router/atoc/         # folder for GTFS outputs
-        shapes: true                     # include shapes in GTFS
-        n_cores: null                    # optional, defaults to detectCores() - 1
-        extra_stops_file: config/extra_stops.yaml # optional list of extra stops
+        name: "prepare_atoc_gtfs"
+        input_dir: "data/timetable/atoc/"     # folder with ATOC zip files
+        output_dir: "router/atoc/"            # folder for GTFS outputs
+        shapes: true
+        n_cores: null
+        extra_stops_file: "config/extra_stops.yaml"
         tiplocs_file: null
 
   # ---------------------------
@@ -55,17 +65,19 @@ pipeline:
   # ---------------------------
   ttm:
     bike:
-      - name: compute_bike_ttm
-        script: 06_ttm_lsoa_bike.R
-        input: data/centroids/gb_lsoa_dz_centroids.gpkg
-        output: output/ttm/lsoa/ttm_bike/*.parquet
+      - name: "compute_bike_ttm"
+        script: "06_ttm_lsoa_bike.R"
+        input: "data/centroids/gb_lsoa_dz_centroids.gpkg"
+        output: "output/ttm/lsoa/ttm_bike/*.parquet"
+
     walk:
-      - name: compute_walk_ttm
-        script: 07_ttm_lsoa_walk.R
-        input: data/centroids/gb_lsoa_dz_centroids.gpkg
-        output: output/ttm/lsoa/ttm_walk/*.parquet
+      - name: "compute_walk_ttm"
+        script: "07_ttm_lsoa_walk.R"
+        input: "data/centroids/gb_lsoa_dz_centroids.gpkg"
+        output: "output/ttm/lsoa/ttm_walk/*.parquet"
+
     transit:
-      - name: compute_transit_ttm
-        script: 08_ttm_lsoa.R
-        input: data/centroids/gb_lsoa_dz_centroids.gpkg
-        output: output/ttm/lsoa/ttm_pt/*.parquet
+      - name: "compute_transit_ttm"
+        script: "08_ttm_lsoa.R"
+        input: "data/centroids/gb_lsoa_dz_centroids.gpkg"
+        output: "output/ttm/lsoa/ttm_pt/*.parquet"

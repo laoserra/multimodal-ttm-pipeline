@@ -4,7 +4,7 @@
 
 
 # ========================================================
-# Transform ATOC Rail Schedules to GTFS (pipeline-ready)
+# Transform ATOC Rail Schedules to GTFS
 # ========================================================
 
 # Load packages ------------------------------------------------------------

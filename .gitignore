@@ -27,6 +27,3 @@
 
 # Ignore __pycache__ directories
 __pycache__/
-
-# Includes all txt files
-!*.txt

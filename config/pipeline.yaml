@@ -48,8 +48,8 @@ pipeline:
     gtfs:
       bods:
         name: "prepare_bods_gtfs"
-        input_dir: "data/timetable/busopendata/"
-        output_dir: "router/busopendata/"
+        input_dir: "data/timetable/busopendata/raw"
+        output_dir: "data/timetable/busopendata/processed"
 
       atoc:
         name: "prepare_atoc_gtfs"

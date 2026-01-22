@@ -2,10 +2,22 @@
 
 # R/01_atoc_to_gtfs.R
 
-
 # ========================================================
-# Transform ATOC Rail Schedules to GTFS
+# Transform one ATOC Rail Schedule to GTFS
 # ========================================================
+#
+# Usage:
+#   Run this script from the project root:
+#
+#     Rscript R/01_atoc_to_gtfs.R path/to/ttis_file.zip
+#
+# Example:
+#     Rscript R/01_atoc_to_gtfs.R data/raw/atoc/ttis027.zip
+#
+# Notes:
+#   - The pipeline configuration is read from config/pipeline.yaml
+#   - Output and log directories are created automatically
+#
 
 # Load packages ------------------------------------------------------------
 suppressPackageStartupMessages({
@@ -50,62 +62,68 @@ process_atoc_file <- function(path_in, locations_sf, shapes = TRUE, n_cores = 1,
                               output_dir, log_dir) {
   message("── Processing ATOC file: ", basename(path_in))
 
-  # Prepare output base name (no .zip)
-  out_base <- make_gtfs_filename(path_in)
-
-  # ----- LOG DIRECTORY -----
-  if (!dir.exists(log_dir)) dir.create(log_dir, recursive = TRUE)
+  if (!dir.exists(log_dir)) {
+    dir.create(log_dir, recursive = TRUE)
+  }
+  if (!dir.exists(output_dir)) {
+    dir.create(output_dir, recursive = TRUE)
+  }
 
   log_file <- file.path(log_dir, "atoc_processing.log")
 
   log_append <- function(msg) {
-    cat(paste0(Sys.time(), " - ", msg, "\n"), file = log_file, append = TRUE)
+    cat(paste0(Sys.time(), " - ", msg, "\n"),
+      file = log_file, append = TRUE
+    )
   }
 
+  out_base <- make_gtfs_filename(path_in)
+
+
   # ---- Main processing block ----
-  result <- tryCatch({
+  result <- tryCatch(
+    {
+      # Convert to GTFS (catch warnings)
+      ttis_gtfs <- withCallingHandlers(
+        UK2GTFS::atoc2gtfs(
+          path_in   = path_in,
+          shapes    = shapes,
+          locations = locations_sf,
+          ncores    = n_cores
+        ),
+        warning = function(w) {
+          msg <- paste("Warning in", basename(path_in), ":", conditionMessage(w))
+          message("  WARNING: ", msg)
+          log_append(msg)
+          invokeRestart("muffleWarning")
+        }
+      )
 
-    # Convert to GTFS (catch warnings)
-    ttis_gtfs <- withCallingHandlers(
-      UK2GTFS::atoc2gtfs(
-        path_in   = path_in,
-        shapes    = shapes,
-        locations = locations_sf,
-        ncores    = n_cores
-      ),
-      warning = function(w) {
-        msg <- paste("Warning in", basename(path_in), ":", conditionMessage(w))
-        message("  WARNING: ", msg)
-        log_append(msg)
-        invokeRestart("muffleWarning")
-      }
-    )
+      # Validate and repair GTFS
+      UK2GTFS::gtfs_validate_internal(ttis_gtfs)
+      ttis_gtfs <- UK2GTFS::gtfs_force_valid(ttis_gtfs)
 
-    # Validate and repair GTFS
-    UK2GTFS::gtfs_validate_internal(ttis_gtfs)
-    ttis_gtfs <- UK2GTFS::gtfs_force_valid(ttis_gtfs)
+      # Write GTFS — `.zip` added automatically
+      UK2GTFS::gtfs_write(
+        ttis_gtfs,
+        folder = output_dir,
+        name   = out_base
+      )
 
-    # Write GTFS — `.zip` added automatically
-    UK2GTFS::gtfs_write(
-      ttis_gtfs,
-      folder = output_dir,
-      name   = out_base
-    )
+      out_zip <- paste0(out_base, ".zip")
+      message("  ✔ Finished: ", normalizePath(file.path(output_dir, out_zip), winslash = "/"))
+      log_append(paste("SUCCESS:", basename(path_in), "→", out_zip))
 
-    out_zip <- paste0(out_base, ".zip")
-    message("  ✔ Finished: ", file.path(output_dir, out_zip))
-    log_append(paste("SUCCESS:", basename(path_in), "→", out_zip))
+      list(success = TRUE, file = out_zip, error = NULL)
+    },
+    error = function(e) {
+      msg <- paste("ERROR in", basename(path_in), ":", conditionMessage(e))
+      message(" ERROR: ", msg)
+      log_append(msg)
 
-    list(success = TRUE, file = out_zip, error = NULL)
-
-  }, error = function(e) {
-
-    msg <- paste("ERROR in", basename(path_in), ":", conditionMessage(e))
-    message(" ERROR: ", msg)
-    log_append(msg)
-
-    list(success = FALSE, file = NULL, error = conditionMessage(e))
-  })
+      list(success = FALSE, file = NULL, error = conditionMessage(e))
+    }
+  )
 
   invisible(result)
 }
@@ -114,22 +132,25 @@ process_atoc_file <- function(path_in, locations_sf, shapes = TRUE, n_cores = 1,
 # Main Pipeline
 # -------------------------
 
-main <- function(cfg) {
+main <- function(cfg, input_file) {
+  if (is.null(input_file)) {
+    stop("Usage: Rscript 01_atoc_to_gtfs.R <path_to_atoc_zip>", call. = FALSE)
+  }
+
+  if (!file.exists(input_file)) {
+    stop("Input file does not exist: ", input_file, call. = FALSE)
+  }
+
+  if (!grepl("\\.zip$", input_file, ignore.case = TRUE)) {
+    stop("Input file must be a .zip ATOC file", call. = FALSE)
+  }
+
   # Navigate into workflow YAML
   atoc_cfg <- cfg$pipeline$network$gtfs$atoc
 
   # --- Validate folder paths ---
-  input_dir <- here(atoc_cfg$input_dir)
   output_dir <- here(atoc_cfg$output_dir)
   log_dir <- here(cfg$pipeline$log_dir)
-
-  if (!dir.exists(input_dir)) {
-    stop("Input directory does not exist: ", input_dir)
-  }
-
-  if (!dir.exists(output_dir)) {
-    dir.create(output_dir, recursive = TRUE)
-  }
 
   # Extra stops
   extra_stops_list <- atoc_cfg$extra_stops_file
@@ -159,43 +180,34 @@ main <- function(cfg) {
 
   # Determine number of cores (use all but one core if n_cores not set)
   n_cores <- atoc_cfg$n_cores %||% (parallel::detectCores() - 1)
+  n_cores <- as.integer(n_cores) # ensure integer
+  n_cores <- max(1, n_cores) # minimum 1 core
 
-  # --- Find all ATOC zip files in input_dir ---
-  atoc_files <- list.files(
-    input_dir,
-    pattern = "\\.zip$",
-    full.names = TRUE
+  # Process ATOC file
+  process_atoc_file(
+    path_in      = input_file,
+    locations_sf = tiplocs_extra,
+    shapes       = atoc_cfg$shapes %||% TRUE,
+    n_cores      = n_cores,
+    output_dir   = output_dir,
+    log_dir      = log_dir
   )
-
-  if (length(atoc_files) == 0) {
-    stop("No ATOC .zip files found in input directory: ", input_dir)
-  }
-
-  message("Found ", length(atoc_files), " ATOC file(s).")
-
-  # Process all ATOC files (side-effect only)
-  walk(
-    atoc_files,
-    ~ process_atoc_file(
-      path_in      = .x,
-      locations_sf = tiplocs_extra,
-      shapes       = atoc_cfg$shapes %||% TRUE,
-      n_cores      = n_cores,
-      output_dir   = output_dir,
-      log_dir      = log_dir
-    )
-  )
-
-  message("✅ All ATOC files processed successfully.")
 }
 
 # -------------------------
-# Run
+# Entry point
 # -------------------------
 
 # Load config and execute main
 invisible({
+  args <- commandArgs(trailingOnly = TRUE)
+  if (length(args) == 0) {
+    stop("Usage: Rscript script.R <input_file>")
+  }
+
   cfg_file <- here("config", "pipeline.yaml")
   cfg <- yaml::read_yaml(cfg_file)
-  main(cfg)
+  file <- args[[1]]
+
+  main(cfg, file)
 })

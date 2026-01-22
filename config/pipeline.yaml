@@ -42,19 +42,19 @@ pipeline:
     osm:
       name: "download_osm"
       url: "https://download.geofabrik.de/europe/great-britain-latest.osm.pbf"
-      input_file: "data/osm/great-britain-latest.osm.pbf"
-      output_file: "data/osm/great-britain-light.osm.pbf"
+      input_file: "data/raw/osm/great-britain-latest.osm.pbf"
+      output_file: "data/processed/osm/great-britain-light.osm.pbf"
 
     gtfs:
       bods:
         name: "prepare_bods_gtfs"
-        input_dir: "data/timetable/busopendata/raw"
-        output_dir: "data/timetable/busopendata/processed"
+        input_dir: "data/raw/timetable/busopendata/"
+        output_dir: "data/processed/timetable/busopendata/"
 
       atoc:
         name: "prepare_atoc_gtfs"
-        input_dir: "data/timetable/atoc/"     # folder with ATOC zip files
-        output_dir: "router/atoc/"            # folder for GTFS outputs
+        input_dir: "data/raw/timetable/atoc/"     # folder with ATOC zip files
+        output_dir: "data/processed/timetable/atoc/"            # folder for GTFS outputs
         shapes: true
         n_cores: null
         extra_stops_file: "config/extra_stops.yaml"

@@ -1,23 +1,43 @@
 #!/usr/bin/env bash
-# 00_prepare_osm.sh
-# Download and prepare Great Britain OSM using osmfilter + osmconvert
 
-# Reference:
-# https://docs.conveyal.com/prepare-inputs
+# scripts/00_prepare_osm.sh
+
+# Download and prepare Great Britain OSM using osmfilter + osmconvert
+# Reference: https://docs.conveyal.com/prepare-inputs
+
+# MUST be run from the project root (so relative paths in config/pipeline.yaml resolve correctly)
 
 set -euo pipefail
 
 # --------------------------
+# Ensure script is run from project root
+# --------------------------
+if [ ! -f "config/pipeline.yaml" ]; then
+  echo "This script must be run from the project root."
+  echo "Expected to find: config/pipeline.yaml"
+  exit 1
+fi
+
+# --------------------------
 # YAML file
 # --------------------------
-YAML_FILE="workflow.yaml"
+YAML_FILE="config/pipeline.yaml"
 
 # --------------------------
 # Extract URLs and paths from YAML
 # --------------------------
-INPUT_PBF_URL=$(yq '.workflow.network.osm[0].url' "$YAML_FILE")
-INPUT_PBF=$(yq '.workflow.network.osm[0].input' "$YAML_FILE")
-OUTPUT_PBF=$(yq '.workflow.network.osm[0].output' "$YAML_FILE")
+INPUT_PBF_URL=$(yq -r '.pipeline.network.osm.url' "$YAML_FILE")
+INPUT_PBF=$(yq -r '.pipeline.network.osm.input_file' "$YAML_FILE")
+OUTPUT_PBF=$(yq -r '.pipeline.network.osm.output_file' "$YAML_FILE")
+
+# --------------------------
+# Sanity check
+# --------------------------
+if [[ -z "$INPUT_PBF_URL" || -z "$INPUT_PBF" || -z "$OUTPUT_PBF" ]]; then
+  echo "Failed to read OSM configuration from $YAML_FILE"
+  echo "Check keys under: pipeline.network.osm"
+  exit 1
+fi
 
 # --------------------------
 # Create folders if they don't exist

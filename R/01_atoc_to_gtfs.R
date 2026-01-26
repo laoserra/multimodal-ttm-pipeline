@@ -12,7 +12,7 @@
 #     Rscript R/01_atoc_to_gtfs.R path/to/ttis_file.zip
 #
 # Example:
-#     Rscript R/01_atoc_to_gtfs.R data/raw/atoc/ttis027.zip
+#     Rscript R/01_atoc_to_gtfs.R data/raw/timetable/atoc/ttis027.zip
 #
 # Notes:
 #   - The pipeline configuration is read from config/pipeline.yaml
@@ -150,7 +150,10 @@ main <- function(cfg, input_file) {
 
   # --- Validate folder paths ---
   output_dir <- here(atoc_cfg$output_dir)
-  log_dir <- here(cfg$pipeline$log_dir)
+  log_dir <- file.path(
+     here(cfg$pipeline$log_dir),
+     "atoc"
+   )
 
   # Extra stops
   extra_stops_list <- atoc_cfg$extra_stops_file

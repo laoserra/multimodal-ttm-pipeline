@@ -151,9 +151,9 @@ main <- function(cfg, input_file) {
   # --- Validate folder paths ---
   output_dir <- here(atoc_cfg$output_dir)
   log_dir <- file.path(
-     here(cfg$pipeline$log_dir),
-     "atoc"
-   )
+    here(cfg$pipeline$log_dir),
+    "atoc"
+  )
 
   # Extra stops
   extra_stops_list <- atoc_cfg$extra_stops_file

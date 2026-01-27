@@ -8,10 +8,10 @@
 #
 # Usage (run from project root):
 #
-#   Rscript R/02_bods_to_gtfs.R path/to/bods_file.zip
+#   Rscript ./R/01_bods_to_gtfs.R path/to/bods_file.zip
 #
 # Example:
-#   Rscript R/02_bods_to_gtfs.R data/raw/timetable/bods/bod_2024-03-05_21.00.01_gtfs.zip
+#   Rscript ./R/01_bods_to_gtfs.R data/raw/timetable/busopendata/bod_2024-03-05_21.00.01_gtfs.zip
 #
 # Notes:
 #   - Configuration is read from config/pipeline.yaml
@@ -29,33 +29,37 @@ suppressPackageStartupMessages({
 })
 
 # -------------------------
-# Null-coalescing operator
-# -------------------------
-`%||%` <- function(a, b) if (!is.null(a)) a else b
-
-# -------------------------
 # ISO 8601 UTC timestamp
 # -------------------------
 utc_run_id <- function() {
-  format(as.POSIXct(Sys.time(), tz = "UTC"),
-         "%Y-%m-%dT%H-%M-%SZ")
+  format(
+    as.POSIXct(Sys.time(), tz = "UTC"),
+    "%Y-%m-%dT%H-%M-%SZ"
+  )
 }
 
 # -------------------------
 # Logging helper
 # -------------------------
-make_logger <- function(log_dir) {
+make_logger <- function(log_dir, log_file, run_id = NULL) {
   dir.create(log_dir, recursive = TRUE, showWarnings = FALSE)
-
-  log_file <- file.path(log_dir, "bods_processing.log")
+  log_path <- file.path(log_dir, log_file)
 
   function(msg) {
+    ts <- format(
+      as.POSIXct(Sys.time(), tz = "UTC"),
+      "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+    prefix <- if (!is.null(run_id)) {
+      paste0("[", run_id, "] ")
+    } else {
+      ""
+    }
+
     cat(
-      paste0(
-        format(as.POSIXct(Sys.time(), tz = "UTC"), "%Y-%m-%dT%H-%M-%SZ"),
-        " - ", msg, "\n"
-      ),
-      file = log_file,
+      paste0(ts, " - ", prefix, msg, "\n"),
+      file = log_path,
       append = TRUE
     )
   }
@@ -64,17 +68,21 @@ make_logger <- function(log_dir) {
 # -------------------------
 # Process a single BODS GTFS file
 # -------------------------
-process_bods_file <- function(path_in, base_output_dir, log_dir, validator_path) {
-  log_append <- make_logger(log_dir)
+process_bods_file <- function(
+  path_in,
+  base_output_dir,
+  log_dir,
+  log_file,
+  validator_path,
+  run_id
+) {
+  log_append <- make_logger(log_dir, log_file, run_id)
   feed_name <- basename(path_in)
 
   message("── Processing BODS file: ", feed_name)
 
   result <- tryCatch(
     {
-      # ---- Run-scoped directories ----
-      run_id <- utc_run_id()
-
       run_dir <- file.path(base_output_dir, run_id)
       gtfs_dir <- file.path(run_dir, "gtfs")
       validation_dir <- file.path(run_dir, "validation")
@@ -89,7 +97,10 @@ process_bods_file <- function(path_in, base_output_dir, log_dir, validator_path)
       # ---- Extract feed date ----
       feed_date <- str_extract(feed_name, "\\d{4}-\\d{2}-\\d{2}")
       if (is.na(feed_date)) {
-        stop("Cannot extract date from filename: ", feed_name)
+        stop(
+          paste0("Cannot extract date from filename: ", feed_name),
+          call. = FALSE
+        )
       }
 
       feed_date_fmt <- gsub("-", "", feed_date)
@@ -124,7 +135,10 @@ process_bods_file <- function(path_in, base_output_dir, log_dir, validator_path)
         if (file.exists(src)) {
           ok <- file.rename(src, file.path(validation_dir, f))
           if (!ok) {
-            stop("Failed to move validator file: ", f)
+            stop(
+              paste0("Failed to move validator file: ", f),
+              call. = FALSE
+            )
           }
         }
       }
@@ -171,7 +185,7 @@ main <- function(cfg, input_file) {
   }
 
   if (!file.exists(input_file)) {
-    stop("Input file does not exist: ", input_file, call. = FALSE)
+    stop(paste0("Input file does not exist: ", input_file), call. = FALSE)
   }
 
   if (!grepl("\\.zip$", input_file, ignore.case = TRUE)) {
@@ -181,22 +195,63 @@ main <- function(cfg, input_file) {
   # ---- Load config ----
   bods_cfg <- cfg$pipeline$network$gtfs$bods
   base_output_dir <- here(bods_cfg$output_dir)
-  log_dir <- file.path(here(cfg$pipeline$log_dir), "bods")
+  log_file <- bods_cfg$log_file # just "bods_processing.log"
+  log_dir <- file.path(
+    here(cfg$pipeline$log_dir),
+    "bods"
+  ) # absolute
 
   # ---- Ensure base directories exist ----
   dir.create(base_output_dir, recursive = TRUE, showWarnings = FALSE)
   dir.create(log_dir, recursive = TRUE, showWarnings = FALSE)
 
-  # ---- Download validator once per run ----
-  validator_path <- download_validator(base_output_dir)
+  run_id <- utc_run_id()
+  log_append <- make_logger(log_dir, log_file, run_id)
+
+  log_append(paste0("==== START BODS RUN ", run_id, " ===="))
+
+  # ---- Load GTFS validator ----
+  validator_tool <- cfg$pipeline$tools$gtfs_validator
+
+  validator_jar <- here(validator_tool$tools_file)
+  validator_version <- validator_tool$version
+  validator_mode <- if (!is.null(validator_tool$mode)) {
+    validator_tool$mode
+  } else {
+    "offline"
+  }
+
+
+  if (!file.exists(validator_jar)) {
+    stop(
+      "GTFS Validator not found: ", validator_jar, "\n",
+      "Expected version: ", validator_version, "\n",
+      "Please download the validator jar and place it at the configured location.",
+      call. = FALSE
+    )
+  }
+
+  log_append(
+    sprintf(
+      "GTFS Validator: v%s (cached, %s mode – newer versions not checked)",
+      validator_version,
+      validator_mode
+    )
+  )
+
+  validator_path <- validator_jar
 
   # ---- Process exactly one file ----
   process_bods_file(
     path_in = here(input_file),
     base_output_dir = base_output_dir,
     log_dir = log_dir,
-    validator_path = validator_path
+    log_file = log_file,
+    validator_path = validator_path,
+    run_id = run_id
   )
+
+  log_append(paste0("==== END BODS RUN ", run_id, " ===="))
 }
 
 # -------------------------

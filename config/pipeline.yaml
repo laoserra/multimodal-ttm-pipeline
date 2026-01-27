@@ -4,7 +4,7 @@ pipeline:
   name: "lsoa_dz_ttm"
   description: >
     "Full LSOA (England/Wales 2021) and DataZone (Scotland 2022) TTM workflow"
-  log_dir: "logs/"
+  log_dir: "logs"
 
   # ---------------------------
   # 1. Geospatial data
@@ -50,6 +50,7 @@ pipeline:
         name: "prepare_bods_gtfs"
         input_dir: "data/raw/timetable/busopendata/"
         output_dir: "data/processed/timetable/busopendata/"
+        log_file: "bods_processing.log"
 
       atoc:
         name: "prepare_atoc_gtfs"
@@ -59,6 +60,7 @@ pipeline:
         n_cores: null
         extra_stops_file: "config/extra_stops.yaml"
         tiplocs_file: null
+        log_file: "atoc_processing.log"
 
   # ---------------------------
   # 3. Travel Time Matrices (TTM)
@@ -81,3 +83,12 @@ pipeline:
         script: "08_ttm_lsoa.R"
         input: "data/centroids/gb_lsoa_dz_centroids.gpkg"
         output: "output/ttm/lsoa/ttm_pt/*.parquet"
+
+  # ---------------------------
+  # 4. Tools
+  # ---------------------------
+  tools:
+    gtfs_validator:
+      tools_file: "tools/gtfs-validator/gtfs-validator-v6.0.0.jar"
+      version: "6.0.0"
+      mode: "offline"

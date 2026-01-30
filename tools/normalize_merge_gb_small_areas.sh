@@ -7,7 +7,7 @@
 # Logs progress.
 # ============================================
 
-set -e  # Exit on first error
+set -e # Exit on first error
 set -o pipefail
 
 # -----------------------------
@@ -15,12 +15,12 @@ set -o pipefail
 # -----------------------------
 RAW_DIR="data/raw/uk_dataservice"
 PROCESSED_DIR="data/processed/uk_dataservice"
-LOG_DIR="logs"
+LOG_DIR="logs/uk_dataservice"
 
 mkdir -p "$PROCESSED_DIR"
 mkdir -p "$LOG_DIR"
 
-LOG_FILE="$LOG_DIR/normalize_merge.log"
+LOG_FILE="$LOG_DIR/normalize_merge_polygons.log"
 echo "==== Starting normalization: $(date) ====" | tee -a "$LOG_FILE"
 
 # -----------------------------
@@ -28,15 +28,15 @@ echo "==== Starting normalization: $(date) ====" | tee -a "$LOG_FILE"
 # -----------------------------
 # Paths
 EW_ZIP="$RAW_DIR/Ew_lsoa_2021_bgc.zip"
-EW_SHAPE="ew_lsoa_2021_bgc.shp"        # <-- variable for shapefile name
-EW_LAYER="${EW_SHAPE%.shp}"            # remove .shp to get layer name
+EW_SHAPE="ew_lsoa_2021_bgc.shp" # <-- variable for shapefile name
+EW_LAYER="${EW_SHAPE%.shp}"     # remove .shp to get layer name
 EW_OUTPUT="$PROCESSED_DIR/ew_lsoa_norm.gpkg"
 
 echo "[INFO] Normalizing England & Wales LSOAs..." | tee -a "$LOG_FILE"
 ogr2ogr \
-  -f GPKG -nlt MULTIPOLYGON "$EW_OUTPUT" \
-  "/vsizip/$EW_ZIP/$EW_SHAPE" \
-  -sql "
+	-f GPKG -nlt MULTIPOLYGON "$EW_OUTPUT" \
+	"/vsizip/$EW_ZIP/$EW_SHAPE" \
+	-sql "
     SELECT
       lsoa21cd AS zone_code,
       lsoa21nm   AS zone_name,
@@ -51,15 +51,15 @@ ogr2ogr \
 # -----------------------------
 # Paths
 SCOT_ZIP="$RAW_DIR/Scotland_dz_2022_mhw.zip"
-SCOT_SHAPE="scotland_dz_2022_mhw.shp"   # <-- variable for shapefile name
-SCOT_LAYER="${SCOT_SHAPE%.shp}"         # remove .shp to get layer name
+SCOT_SHAPE="scotland_dz_2022_mhw.shp" # <-- variable for shapefile name
+SCOT_LAYER="${SCOT_SHAPE%.shp}"       # remove .shp to get layer name
 SCOT_OUTPUT="$PROCESSED_DIR/scot_dz_norm.gpkg"
 
 echo "[INFO] Normalizing Scottish Data Zones..." | tee -a "$LOG_FILE"
 ogr2ogr \
-  -f GPKG -nlt MULTIPOLYGON "$SCOT_OUTPUT" \
-  "/vsizip/$SCOT_ZIP/$SCOT_SHAPE" \
-  -sql "
+	-f GPKG -nlt MULTIPOLYGON "$SCOT_OUTPUT" \
+	"/vsizip/$SCOT_ZIP/$SCOT_SHAPE" \
+	-sql "
     SELECT
       dzcode  AS zone_code,
       dzname  AS zone_name,
@@ -76,11 +76,11 @@ MERGED_OUTPUT="$PROCESSED_DIR/gb_small_area_zones_2021_2022.gpkg"
 
 echo "[INFO] Merging normalized layers into single GeoPackage..." | tee -a "$LOG_FILE"
 ogrmerge.py \
-  -single \
-  -o "$MERGED_OUTPUT" \
-  -f GPKG \
-  "$EW_OUTPUT" \
-  "$SCOT_OUTPUT" 2>&1 | tee -a "$LOG_FILE"
+	-single \
+	-o "$MERGED_OUTPUT" \
+	-f GPKG \
+	"$EW_OUTPUT" \
+	"$SCOT_OUTPUT" 2>&1 | tee -a "$LOG_FILE"
 
 echo "[INFO] Done. Merged file: $MERGED_OUTPUT" | tee -a "$LOG_FILE"
 echo "==== Finished normalization: $(date) ====" | tee -a "$LOG_FILE"

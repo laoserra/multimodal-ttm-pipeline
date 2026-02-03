@@ -63,7 +63,21 @@ pipeline:
         log_file: "atoc_processing.log"
 
   # ---------------------------
-  # 3. Travel Time Matrices (TTM)
+  # 3. Routing Engine
+  # ---------------------------
+  routing:
+    processing_date: "2024-03-05T00:00:00Z"
+    router_dir: "data/processed/router/gb_r5_router"
+    osm:
+      file: "data/processed/osm/great-britain-light.osm.pbf"
+    gtfs:
+      bods_dir: "data/processed/timetable/busopendata/2026-01-27T09-55-12Z/gtfs"
+      atoc_dir: "data/processed/timetable/atoc"
+    inputs:
+      centroids: "data/processed/uk_dataservice/gb_small_area_centroids_2021_2022.gpkg"
+
+  # ---------------------------
+  # 4. Travel Time Matrices (TTM)
   # ---------------------------
   ttm:
     bike:
@@ -85,7 +99,7 @@ pipeline:
         output: "output/ttm/lsoa/ttm_pt/*.parquet"
 
   # ---------------------------
-  # 4. Tools
+  # 5. Tools
   # ---------------------------
   tools:
     gtfs_validator:

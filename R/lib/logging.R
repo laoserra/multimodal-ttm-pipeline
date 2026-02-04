@@ -3,6 +3,13 @@
 # Lightweight logging utilities (UTC, append-only)
 # --------------------------------------------------
 
+#' Generate ISO-8601 UTC run id
+#'
+#' @return Character string like "2024-03-05T12-40-00Z"
+utc_run_id <- function() {
+  format(Sys.time(), tz = "UTC", "%Y-%m-%dT%H-%M-%SZ")
+}
+
 #' Create an append-only logger
 #'
 #' @param log_dir Directory where the log file lives

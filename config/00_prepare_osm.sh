@@ -67,9 +67,12 @@ fi
 # --------------------------
 if [ ! -f "$OUTPUT_PBF" ]; then
 	echo "Filtering OSM data to $OUTPUT_PBF..."
-	osmium tags-filter "$INPUT_PBF" \
-		w/highway w/public_transport=platform w/railway=platform w/park_ride r/type=restriction \
-		-o "$OUTPUT_PBF"
+    osmosis \
+      --read-pbf "$INPUT_PBF" \
+      --tf accept-ways highway=* public_transport=platform railway=platform park_ride=* \
+      --tf accept-relations type=restriction \
+      --used-node \
+      --write-pbf "$OUTPUT_PBF"
 	echo "Filtered OSM saved to $OUTPUT_PBF"
 else
 	echo "Found existing filtered OSM extract: $OUTPUT_PBF"

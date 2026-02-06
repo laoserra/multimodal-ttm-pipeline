@@ -72,7 +72,7 @@ ogr2ogr \
 # -----------------------------
 # Merge into single GeoPackage
 # -----------------------------
-MERGED_OUTPUT="$PROCESSED_DIR/gb_small_area_centroids_2021_2022.gpkg"
+MERGED_OUTPUT="$PROCESSED_DIR/gb_dz_lsoa_centroids_2021_2022.gpkg"
 
 echo "[INFO] Merging centroid layers into single GeoPackage..." | tee -a "$LOG_FILE"
 ogrmerge.py \

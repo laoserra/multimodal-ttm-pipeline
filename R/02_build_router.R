@@ -7,6 +7,11 @@
 # OSM + GTFS inputs.
 # ========================================================
 
+# ---- Set Java memory ----
+options(
+  java.parameters = paste0("-Xmx", Sys.getenv("JAVA_MEM", unset = "2"), "G")
+)
+
 suppressPackageStartupMessages({
   library(r5r)
   library(yaml)
@@ -23,12 +28,18 @@ source(here("R", "lib", "logging.R"))
 # Main
 # -------------------------
 main <- function(cfg) {
-  routing_cfg <- cfg$routing
+  routing_cfg <- cfg$pipeline$routing
 
   run_id <- utc_run_id()
 
-  log_dir <- cfg$pipeline$log_dir
-  log_file <- file.path(log_dir, "router", "build_router.log")
+  log_main_dir <- cfg$pipeline$log_dir
+  log_routing_dir <- cfg$pipeline$routing$log_dir
+  log_routing_file_base <- cfg$pipeline$routing$log_file_base
+  log_file <- file.path(
+    log_main_dir,
+    log_routing_dir,
+    paste0(log_routing_file_base, ".log")
+  )
 
   dir.create(dirname(log_file), recursive = TRUE, showWarnings = FALSE)
 
@@ -38,7 +49,8 @@ main <- function(cfg) {
     run_id = run_id
   )
 
-  log_append("===== START ROUTER BUILD =====")
+  # ---- START banner ----
+  log_start(log_append, "ROUTER BUILD", run_id)
 
   router_dir <- here(routing_cfg$router_dir)
   osm_file <- here(routing_cfg$osm$file)
@@ -88,7 +100,15 @@ main <- function(cfg) {
     osm_file,
     unlist(lapply(gtfs_dirs, list.files, "\\.zip$", full.names = TRUE))
   ))
-  inputs_hash <- digest::digest(file = input_files, algo = "sha1")
+  file_hashes <- vapply(
+    input_files,
+    digest::digest,
+    character(1),
+    file = TRUE,
+    algo = "sha1"
+  )
+
+  inputs_hash <- digest::digest(file_hashes, algo = "sha1")
 
   version_file <- file.path(router_dir, "router_version.yaml")
   network_file <- file.path(router_dir, "network.dat")
@@ -123,7 +143,8 @@ main <- function(cfg) {
     log_append("✔ network.dat created")
   }
 
-  log_append("===== END ROUTER BUILD =====")
+  # ---- END banner (once) ----
+  log_end(log_append, "ROUTER BUILD", run_id)
 }
 
 # -------------------------

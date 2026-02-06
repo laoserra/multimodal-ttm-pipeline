@@ -43,7 +43,7 @@ pipeline:
       name: "download_osm"
       url: "https://download.geofabrik.de/europe/great-britain-latest.osm.pbf"
       input_file: "data/raw/osm/great-britain-latest.osm.pbf"
-      output_file: "data/processed/osm/great-britain-light.osm.pbf"
+      output_file: "data/processed/osm/great-britain-filtered.osm.pbf"
 
     gtfs:
       bods:
@@ -67,14 +67,18 @@ pipeline:
   # ---------------------------
   routing:
     processing_date: "2024-03-05T00:00:00Z"
-    router_dir: "data/processed/router/gb_r5_router"
+    router_dir: "data/processed/router/gb_r5"
     osm:
-      file: "data/processed/osm/great-britain-light.osm.pbf"
+      file: "data/processed/osm/great-britain-filtered.osm.pbf"
     gtfs:
       bods_dir: "data/processed/timetable/busopendata/2026-01-27T09-55-12Z/gtfs"
       atoc_dir: "data/processed/timetable/atoc"
     inputs:
-      centroids: "data/processed/uk_dataservice/gb_small_area_centroids_2021_2022.gpkg"
+      centroids: "data/processed/uk_dataservice/gb_dz_lsoa_centroids_2021_2022.gpkg"
+    log_dir: "router/gb_r5"
+    log_file_base: "build_router"
+
+
 
   # ---------------------------
   # 4. Travel Time Matrices (TTM)
@@ -106,3 +110,10 @@ pipeline:
       tools_file: "tools/gtfs-validator/gtfs-validator-v6.0.0.jar"
       version: "6.0.0"
       mode: "offline"
+
+  # ---------------------------
+  # 6. Machine resources
+  # ---------------------------
+  resources:
+    default_memory_subtract: 14
+    default_threads_subtract: 2

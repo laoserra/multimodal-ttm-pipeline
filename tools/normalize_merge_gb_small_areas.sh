@@ -72,7 +72,7 @@ ogr2ogr \
 # -----------------------------
 # Merge into single GeoPackage
 # -----------------------------
-MERGED_OUTPUT="$PROCESSED_DIR/gb_small_area_zones_2021_2022.gpkg"
+MERGED_OUTPUT="$PROCESSED_DIR/gb_dz_lsoa_zones_2021_2022.gpkg"
 
 echo "[INFO] Merging normalized layers into single GeoPackage..." | tee -a "$LOG_FILE"
 ogrmerge.py \

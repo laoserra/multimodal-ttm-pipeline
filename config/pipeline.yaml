@@ -67,40 +67,44 @@ pipeline:
   # ---------------------------
   routing:
     processing_date: "2024-03-05T00:00:00Z"
+
     router_dir: "data/processed/router/gb_r5"
+
     osm:
       file: "data/processed/osm/great-britain-filtered.osm.pbf"
+
     gtfs:
       bods_dir: "data/processed/timetable/busopendata/2026-01-27T09-55-12Z/gtfs"
       atoc_dir: "data/processed/timetable/atoc"
+
     inputs:
       centroids: "data/processed/uk_dataservice/gb_dz_lsoa_centroids_2021_2022.gpkg"
+
     log_dir: "router/gb_r5"
     log_file_base: "build_router"
-
-
 
   # ---------------------------
   # 4. Travel Time Matrices (TTM)
   # ---------------------------
   ttm:
-    bike:
-      - name: "compute_bike_ttm"
-        script: "06_ttm_lsoa_bike.R"
-        input: "data/centroids/gb_lsoa_dz_centroids.gpkg"
-        output: "output/ttm/lsoa/ttm_bike/*.parquet"
+    departure_datetime: "2023-03-05T07:00:00Z"
 
-    walk:
-      - name: "compute_walk_ttm"
-        script: "07_ttm_lsoa_walk.R"
-        input: "data/centroids/gb_lsoa_dz_centroids.gpkg"
-        output: "output/ttm/lsoa/ttm_walk/*.parquet"
+    modes:
+      - WALK
+      - BICYCLE
 
-    transit:
-      - name: "compute_transit_ttm"
-        script: "08_ttm_lsoa.R"
-        input: "data/centroids/gb_lsoa_dz_centroids.gpkg"
-        output: "output/ttm/lsoa/ttm_pt/*.parquet"
+    bicycle:
+      max_trip_duration: 150
+      bike_speed: 16
+      max_lts: 2
+      output_dir: "processed/ttm/dz_lsoa/bike"
+      mount_adjustment: 5
+
+  walk:
+      max_trip_duration: 150
+      walk_speed: 4.8
+      max_walk_time: Inf
+      output_dir: "processed/ttm/dz_lsoa/walk"
 
   # ---------------------------
   # 5. Tools

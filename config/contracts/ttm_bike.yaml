@@ -1,0 +1,25 @@
+version: 1
+
+inputs:
+  centroids:
+    required_columns:
+      - id
+      - geometry
+    crs_epsg: 4326
+    unique_id: true
+    allow_na_geometry: false
+
+  router:
+    required_files:
+      - network.dat
+
+outputs:
+  ttm:
+    required_columns:
+      - from_id
+      - to_id
+      - travel_time_p50
+    min_rows: 1
+    non_negative_columns:
+      - travel_time_p50
+    max_reasonable_minutes: 1000

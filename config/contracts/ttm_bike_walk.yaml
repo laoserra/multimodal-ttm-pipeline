@@ -18,6 +18,8 @@ outputs:
     required_columns:
       - from_id
       - to_id
+    optional_columns:
+      - travel_time
       - travel_time_p50
     min_rows: 1
     non_negative_columns:

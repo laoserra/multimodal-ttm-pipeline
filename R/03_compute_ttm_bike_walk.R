@@ -27,48 +27,29 @@ suppressPackageStartupMessages({
 source(here("R", "lib", "logging.R"))
 source(here("R", "lib", "validations.R"))
 
+# ---- Load contract ----
+contract <- yaml::read_yaml(
+  here("config", "contracts", "ttm_bike_walk.yaml")
+)
+
 # -------------------------
 # Main
 # -------------------------
 main <- function(cfg) {
 
-  ttm_cfg   <- cfg$ttm
-  paths_cfg <- cfg$pipeline$paths
+  ttm_cfg <- cfg$pipeline$ttm
+  modes   <- ttm_cfg$modes
 
-  mode <- ttm_cfg$mode  # "BICYCLE" or "WALK"
+  missing_modes <- modes[!tolower(modes) %in% names(ttm_cfg)]
+  if (length(missing_modes) > 0)
+    stop("Missing config block for mode(s): ", paste(missing_modes, collapse = ", "))
 
   run_id <- utc_run_id()
 
-  # ---- Logging ----
-  log_file <- file.path(
-    cfg$pipeline$log_dir,
-    cfg$pipeline$routing$log_dir,
-    paste0("ttm_", tolower(mode), ".log")
-  )
-
-  dir.create(dirname(log_file), recursive = TRUE, showWarnings = FALSE)
-
-  log_append <- make_logger(
-    log_dir = dirname(log_file),
-    log_file = basename(log_file),
-    run_id = run_id
-  )
-
-  log_start(log_append, paste("TTM", mode), run_id)
-
-  # ---- Load contracts ----
-  contract <- yaml::read_yaml(
-    here("config", "contracts", "ttm_bike.yaml")
-  )
-
   # ---- Paths ----
-  router_dir    <- here(paths_cfg$router)
-  centroids_fp  <- here(paths_cfg$centroids)
-  out_dir       <- here(paths_cfg$output_ttm_active[[tolower(mode)]])
+  router_dir   <- here(cfg$routing$router_dir)
+  centroids_fp <- here(cfg$routing$pop_weighted_centroids$file)
 
-  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-
-  # ---- I/O validation ----
   validate_router(router_dir, contract$inputs$router)
 
   if (!file.exists(centroids_fp)) {
@@ -79,19 +60,20 @@ main <- function(cfg) {
   centroids <- st_read(centroids_fp, quiet = TRUE) |>
     st_transform(4326)
 
-  validate_centroids(
-    centroids,
-    contract$inputs$centroids
-  )
+  validate_centroids(centroids, contract$inputs$centroids)
 
-  # ---- Start R5 (network already built) ----
-  log_append("Starting R5")
+  # ---- Start R5 once ----
   r5r_core <- build_network(
     data_path = router_dir,
     verbose = FALSE
   )
 
-  # ---- Batch origins ----
+  departure_datetime <- as.POSIXct(
+    ttm_cfg$departure_datetime,
+    format = "%Y-%m-%dT%H:%M:%SZ",
+    tz = "UTC"
+  )
+
   batch_size <- ttm_cfg$batch_size
 
   origin_batches <- split(
@@ -99,69 +81,83 @@ main <- function(cfg) {
     ceiling(seq_len(nrow(centroids)) / batch_size)
   )
 
-  log_append(paste("Batches:", length(origin_batches)))
+  # =====================================================
+  # LOOP OVER MODES
+  # =====================================================
+  for (mode in modes) {
 
-  # ---- Routing parameters ----
-  departure_datetime <- as.POSIXct(
-    ttm_cfg$departure_datetime,
-    format = "%Y-%m-%dT%H:%M:%SZ",
-    tz = "UTC"
-  )
+    params <- ttm_cfg[[tolower(mode)]]
 
-  params <- ttm_cfg[[tolower(mode)]]
-
-  start_time <- Sys.time()
-
-  # ---- Compute TTM ----
-  for (i in seq_along(origin_batches)) {
-
-    batch_start <- Sys.time()
-    log_append(paste("Batch", i, "of", length(origin_batches)))
-
-    ttm <- travel_time_matrix(
-      r5r_core = r5r_core,
-      origins = origin_batches[[i]],
-      destinations = centroids,
-      mode = mode,
-      departure_datetime = departure_datetime,
-      max_trip_duration = params$max_trip_duration,
-      walk_speed = params$walk_speed,
-      bike_speed = params$bike_speed,
-      max_lts = params$max_lts,
-      max_walk_time = params$max_walk_time
+    # ---- Logging ----
+    log_file <- file.path(
+      cfg$pipeline$log_dir,
+      ttm_cfg$log_dir,
+      paste0(ttm_cfg$log_file_base, "_", tolower(mode), ".log")
     )
 
-    validate_ttm(
-      as.data.table(ttm),
-      contract$outputs$ttm
+    dir.create(dirname(log_file), recursive = TRUE, showWarnings = FALSE)
+
+    log_append <- make_logger(
+      log_dir  = dirname(log_file),
+      log_file = basename(log_file),
+      run_id   = run_id
     )
 
-    out_file <- file.path(
-      out_dir,
-      sprintf("batch_%03d.parquet", i)
-    )
+    log_start(log_append, paste("TTM", mode), run_id)
 
-    write_parquet(ttm, out_file)
+    out_dir <- here(params$output_dir)
+    dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+    start_time <- Sys.time()
+
+    for (i in seq_along(origin_batches)) {
+
+      batch_start <- Sys.time()
+      log_append(paste("Batch", i, "of", length(origin_batches)))
+
+      ttm <- travel_time_matrix(
+        r5r_core = r5r_core,
+        origins = origin_batches[[i]],
+        destinations = centroids,
+        mode = mode,
+        departure_datetime = departure_datetime,
+        max_trip_duration = params$max_trip_duration,
+        walk_speed = params$walk_speed,
+        bike_speed = params$bike_speed,
+        max_lts = params$max_lts,
+        max_walk_time = params$max_walk_time
+      )
+
+      validate_ttm(as.data.table(ttm), contract$outputs$ttm)
+
+      out_file <- file.path(
+        out_dir,
+        sprintf("batch_%03d.parquet", i)
+      )
+
+      write_parquet(ttm, out_file)
+
+      log_append(paste(
+        "Rows:", nrow(ttm),
+        "| Time:",
+        round(difftime(Sys.time(), batch_start, units = "secs"), 1),
+        "sec"
+      ))
+
+      rm(ttm)
+      gc()
+    }
 
     log_append(paste(
-      "Rows:", nrow(ttm),
-      "| Time:",
-      round(difftime(Sys.time(), batch_start, units = "secs"), 1),
-      "sec"
+      "Total runtime:",
+      round(difftime(Sys.time(), start_time, units = "mins"), 2),
+      "min"
     ))
 
-    rm(ttm)
-    gc()
+    log_end(log_append, paste("TTM", mode), run_id)
   }
 
-  log_append(paste(
-    "Total runtime:",
-    round(difftime(Sys.time(), start_time, units = "mins"), 2),
-    "min"
-  ))
-
   stop_r5()
-  log_end(log_append, paste("TTM", mode), run_id)
 }
 
 # -------------------------

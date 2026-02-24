@@ -4,10 +4,14 @@ inputs:
   centroids:
     required_columns:
       - id
-      - geometry
-    crs_epsg: 4326
+
+    geometry:
+      required: true
+      type: POINT
+      crs_epsg: 4326
+      allow_na: false
+
     unique_id: true
-    allow_na_geometry: false
 
   router:
     required_files:

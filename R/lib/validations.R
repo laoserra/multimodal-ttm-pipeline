@@ -8,21 +8,60 @@ suppressPackageStartupMessages({
 # ----------------------------
 validate_centroids <- function(sf_obj, spec) {
 
+  # Must be sf if geometry required
+  if (!inherits(sf_obj, "sf")) {
+    stop("Centroids must be an sf object")
+  }
+
+  # Required attribute columns
   missing <- setdiff(spec$required_columns, names(sf_obj))
   if (length(missing) > 0) {
-    stop("Centroids missing columns: ", paste(missing, collapse = ", "))
+    stop("Centroids missing columns: ",
+         paste(missing, collapse = ", "))
   }
 
-  if (sf::st_crs(sf_obj)$epsg != spec$crs_epsg) {
-    stop("Centroids CRS must be EPSG:", spec$crs_epsg)
+  # ----------------------------
+  # Geometry validation
+  # ----------------------------
+  if (!is.null(spec$geometry) && spec$geometry$required) {
+
+    # Geometry exists
+    if (is.null(sf::st_geometry(sf_obj))) {
+      stop("Centroids have no geometry column")
+    }
+
+    # Geometry type
+    if (!is.null(spec$geometry$type)) {
+      geom_types <- unique(sf::st_geometry_type(sf_obj))
+      if (!all(geom_types %in% spec$geometry$type)) {
+        stop("Centroids geometry must be type: ",
+             spec$geometry$type)
+      }
+    }
+
+    # CRS check
+    if (!is.null(spec$geometry$crs_epsg)) {
+      if (sf::st_crs(sf_obj)$epsg != spec$geometry$crs_epsg) {
+        stop("Centroids CRS must be EPSG:",
+             spec$geometry$crs_epsg)
+      }
+    }
+
+    # NA geometry
+    if (!is.null(spec$geometry$allow_na) &&
+        !spec$geometry$allow_na &&
+        any(is.na(sf::st_geometry(sf_obj)))) {
+      stop("Centroids contain NA geometries")
+    }
   }
 
-  if (spec$unique_id && anyDuplicated(sf_obj$id)) {
+  # ----------------------------
+  # Unique ID
+  # ----------------------------
+  if (!is.null(spec$unique_id) &&
+      spec$unique_id &&
+      anyDuplicated(sf_obj$id)) {
     stop("Centroid IDs are not unique")
-  }
-
-  if (!spec$allow_na_geometry && any(is.na(sf::st_geometry(sf_obj)))) {
-    stop("Centroids contain NA geometries")
   }
 }
 

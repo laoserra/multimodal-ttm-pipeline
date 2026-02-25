@@ -49,7 +49,10 @@ JAVA_MEM=$((FREE_MEM_GB - MEMORY_SUBTRACT))
 ((JAVA_MEM < 4)) && JAVA_MEM=4
 
 export JAVA_MEM
+export _JAVA_OPTIONS="-Xmx${JAVA_MEM}G -XX:+UseG1GC"
+
 echo "✔ JAVA_MEM set to ${JAVA_MEM}G"
+echo "✔ _JAVA_OPTIONS=${_JAVA_OPTIONS}"
 
 # -------------------------
 # Detect CPU threads

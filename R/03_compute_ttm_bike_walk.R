@@ -7,11 +7,6 @@
 # using an existing R5 network.
 # ========================================================
 
-# ---- Java memory (set by wrapper) ----
-options(
-  java.parameters = paste0("-Xmx", Sys.getenv("JAVA_MEM", unset = "2"), "G")
-)
-
 suppressPackageStartupMessages({
   library(r5r)
   library(sf)
@@ -72,12 +67,12 @@ main <- function(cfg) {
   validate_centroids(centroids, contract$inputs$centroids)
 
   # ---- Start R5 once ----
-  r5r_core <- build_network(
+  r5r_network <- build_network(
     data_path = router_dir,
     verbose = FALSE
   )
 
-  on.exit(stop_r5(r5r_core), add = TRUE)
+  on.exit(stop_r5(r5r_network), add = TRUE)
 
   departure_datetime <- as.POSIXct(
     ttm_cfg$departure_datetime,
@@ -101,11 +96,17 @@ main <- function(cfg) {
 
   mode <- toupper(args[1])
 
-  if (!tolower(mode) %in% ttm_cfg$modes) {
-    stop("Mode not declared in ttm$modes: ", mode)
+  if (!mode %in% ttm_cfg$modes) {
+    stop("Mode not declared in ttm_cfg$modes: ", mode)
   }
 
-  params <- ttm_cfg[[tolower(mode)]]
+  params_routing <- ttm_cfg[[tolower(mode)]]$routing
+  params_output <- ttm_cfg[[tolower(mode)]]$output
+
+  # Force numeric safely
+  params_routing <- lapply(params_routing, function(x) {
+    if (is.character(x)) suppressWarnings(as.numeric(x)) else x
+  })
 
   # =====================================================
   # PROCESS MODE
@@ -128,7 +129,7 @@ main <- function(cfg) {
 
   log_start(log_append, paste("TTM", mode), run_id)
 
-  out_dir <- here(params$output_dir)
+  out_dir <- params_output$output_dir
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
   start_time <- Sys.time()
@@ -139,19 +140,14 @@ main <- function(cfg) {
 
     # Base arguments
     base_args <- list(
-      r5r_core = r5r_core,
+      r5r_network = r5r_network,
       origins = origin_batches[[i]],
       destinations = centroids,
       mode = mode,
       departure_datetime = departure_datetime
     )
 
-    # Remove non-routing parameters
-    non_routing <- c("output_dir", "mount_adjustment")
-    routing_params <- params[setdiff(names(params), non_routing)]
-
-    # Combine
-    ttm_args <- c(base_args, routing_params)
+    ttm_args <- c(base_args, params_routing)
 
     # Call function dynamically
     ttm <- do.call(travel_time_matrix, ttm_args)

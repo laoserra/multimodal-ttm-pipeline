@@ -98,17 +98,21 @@ pipeline:
       - BICYCLE
 
     bicycle:
-      max_trip_duration: 150
-      bike_speed: 16
-      max_lts: 2
-      output_dir: "processed/ttm/dz_lsoa/bike"
-      mount_adjustment: 5
+      routing:
+        max_trip_duration: 150
+        bike_speed: 16
+        max_lts: 2
+        mount_adjustment: 5
+      output:
+        output_dir: "processed/ttm/dz_lsoa/bike"
 
     walk:
-      max_trip_duration: 150
-      walk_speed: 4.8
-      max_walk_time: Inf
-      output_dir: "processed/ttm/dz_lsoa/walk"
+      routing:
+        max_trip_duration: 150
+        walk_speed: 4.8
+        max_walk_time: Inf
+      output:
+        output_dir: "processed/ttm/dz_lsoa/walk"
 
   # ---------------------------
   # 5. Tools

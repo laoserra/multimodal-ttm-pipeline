@@ -37,8 +37,9 @@ main <- function(cfg) {
   run_id <- utc_run_id()
 
   # ---- Paths ----
-  router_dir <- here(cfg$pipeline$routing$router_dir)
-  centroids_fp <- here(cfg$pipeline$routing$pop_weighted_centroids$file)
+  router_dir <- cfg$pipeline$routing$router_dir
+  centroids_fp <- cfg$pipeline$routing$pop_weighted_centroids$file
+  id_col <- contract$inputs$centroids$id_column
 
   validate_router(router_dir, contract$inputs$router)
 
@@ -49,22 +50,13 @@ main <- function(cfg) {
   # ---- Load centroids ----
   centroids <- st_read(centroids_fp, quiet = TRUE)
 
-  # CRS
+  validate_centroids(centroids, id_col)
+
+  # Transform to 4326 CRS
   centroids <- st_transform(centroids, 4326)
 
-  # Ensure id column
-  if (!"id" %in% names(centroids)) {
-    candidate_id <- c("geo_code", "zone_code", "lsoa_code", "dz_code")
-    match_id <- intersect(candidate_id, names(centroids))
-
-    if (length(match_id) == 1) {
-      centroids <- dplyr::rename(centroids, id = !!match_id)
-    } else {
-      stop("Could not infer 'id' column in centroids.")
-    }
-  }
-
-  validate_centroids(centroids, contract$inputs$centroids)
+  # Rename id column
+  centroids <- dplyr::rename(centroids, id = !!id_col)
 
   # ---- Start R5 once ----
   r5r_network <- build_network(

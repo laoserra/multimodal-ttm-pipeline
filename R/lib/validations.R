@@ -6,65 +6,59 @@ suppressPackageStartupMessages({
 # ----------------------------
 # Input validations
 # ----------------------------
-validate_centroids <- function(sf_obj, spec) {
-
-  # Must be sf if geometry required
-  if (!inherits(sf_obj, "sf")) {
-    stop("Centroids must be an sf object")
+validate_centroids <- function(centroids, id_column) {
+  # 1. Must be sf
+  if (!inherits(centroids, "sf")) {
+    stop("Centroids must be an sf object.", call. = FALSE)
   }
 
-  # Required attribute columns
-  missing <- setdiff(spec$required_columns, names(sf_obj))
-  if (length(missing) > 0) {
-    stop("Centroids missing columns: ",
-         paste(missing, collapse = ", "))
+  # 2. Must have geometry column
+  if (is.null(sf::st_geometry(centroids))) {
+    stop("Centroids have no geometry column.", call. = FALSE)
   }
 
-  # ----------------------------
-  # Geometry validation
-  # ----------------------------
-  if (!is.null(spec$geometry) && spec$geometry$required) {
-
-    # Geometry exists
-    if (is.null(sf::st_geometry(sf_obj))) {
-      stop("Centroids have no geometry column")
-    }
-
-    # Geometry type
-    if (!is.null(spec$geometry$type)) {
-      geom_types <- unique(sf::st_geometry_type(sf_obj))
-      if (!all(geom_types %in% spec$geometry$type)) {
-        stop("Centroids geometry must be type: ",
-             spec$geometry$type)
-      }
-    }
-
-    # CRS check
-    if (!is.null(spec$geometry$crs_epsg)) {
-      if (sf::st_crs(sf_obj)$epsg != spec$geometry$crs_epsg) {
-        stop("Centroids CRS must be EPSG:",
-             spec$geometry$crs_epsg)
-      }
-    }
-
-    # NA geometry
-    if (!is.null(spec$geometry$allow_na) &&
-        !spec$geometry$allow_na &&
-        any(is.na(sf::st_geometry(sf_obj)))) {
-      stop("Centroids contain NA geometries")
-    }
+  # 3. Original id column must come from yaml
+  if (is.null(id_column)) {
+    stop("id_column must be defined in YAML.", call. = FALSE)
   }
 
-  # ----------------------------
-  # Unique ID
-  # ----------------------------
-  if (!is.null(spec$unique_id) &&
-      spec$unique_id &&
-      anyDuplicated(sf_obj$id)) {
-    stop("Centroid IDs are not unique")
+  # 4. Original id column must exist
+  if (!id_column %in% names(centroids)) {
+    stop(sprintf("Column '%s' not found in centroids.", id_column),
+      call. = FALSE
+    )
   }
+
+  # 5. CRS must exist before transforming
+  current_epsg <- sf::st_crs(centroids)$epsg
+  if (is.na(current_epsg)) {
+    stop("Centroids have undefined CRS (EPSG missing).",
+      call. = FALSE
+    )
+  }
+
+  # 6. No empty dataset
+  if (nrow(centroids) == 0) {
+    stop("Centroids dataset is empty.", call. = FALSE)
+  }
+
+  # 7. ID must be non-NA and unique
+  id_values <- centroids[[id_column]]
+
+  if (any(is.na(id_values))) {
+    stop("Centroid IDs contain NA values.", call. = FALSE)
+  }
+
+  if (anyDuplicated(id_values)) {
+    stop("Centroid IDs are not unique.", call. = FALSE)
+  }
+
+  invisible(TRUE)
 }
 
+# ----------------------------
+# Validate Router
+# ----------------------------
 validate_router <- function(router_path, spec) {
   for (f in spec$required_files) {
     if (!file.exists(file.path(router_path, f))) {
@@ -77,7 +71,6 @@ validate_router <- function(router_path, spec) {
 # Output validations
 # ----------------------------
 validate_ttm <- function(dt, spec) {
-
   missing <- setdiff(spec$required_columns, names(dt))
   if (length(missing) > 0) {
     stop("TTM missing columns: ", paste(missing, collapse = ", "))

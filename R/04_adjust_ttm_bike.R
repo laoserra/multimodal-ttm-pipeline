@@ -22,7 +22,7 @@ source(here("R", "lib", "logging.R"))
 # -------------------------
 # Main
 # -------------------------
-main <- function(cfg) {
+main <- function(cfg, dry_run = FALSE, output_override = NULL) {
   ttm_cfg <- cfg$pipeline$ttm$bicycle
 
   run_id <- utc_run_id()
@@ -49,8 +49,14 @@ main <- function(cfg) {
   log_start(log_append, "TTM BIKE ADJUSTMENT", run_id)
 
   # ---- Config ----
-  mount_adjustment <- ttm_cfg$mount_adjustment
-  ttm_dir <- here(ttm_cfg$output_dir)
+  mount_adjustment <- ttm_cfg$adjustments$mount_adjustment
+
+  ttm_dir <- if (!is.null(output_override)) {
+    output_override
+  } else {
+    here(ttm_cfg$output$output_dir)
+  }
+  dir.create(ttm_dir, recursive = TRUE, showWarnings = FALSE)
 
   if (is.null(mount_adjustment)) {
     stop("mount_adjustment not defined in pipeline.ttm.bicycle")
@@ -81,9 +87,11 @@ main <- function(cfg) {
       stop("Missing travel_time_p50 in ", f)
     }
 
-    dt[, travel_time_adj := .data$travel_time_p50 + mount_adjustment]
+    dt[, travel_time_adj := travel_time_p50 + mount_adjustment]
 
-    write_parquet(dt, f)
+    if (!dry_run) {
+      write_parquet(dt, f)
+    }
     log_append(paste("Adjusted:", basename(f)))
   }
 

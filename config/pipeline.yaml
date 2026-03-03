@@ -115,6 +115,23 @@ pipeline:
       output:
         output_dir: "data/processed/ttm/dz_lsoa/walk"
 
+    transit:
+      departure_times:
+        am: "2024-03-05T07:00:00Z"
+        pm: "2024-03-05T21:00:00Z"
+
+      batch_size: 1200
+
+      routing:
+        max_trip_duration: 150
+        max_walk_time: Inf
+        walk_speed: 4.8
+        time_window: 180
+        percentiles: [25, 50, 75]
+
+      output:
+        output_dir: "data/processed/ttm/dz_lsoa/transit"
+
   # ---------------------------
   # 5. Tools
   # ---------------------------

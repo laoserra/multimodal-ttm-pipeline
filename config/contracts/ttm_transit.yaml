@@ -1,0 +1,50 @@
+inputs:
+
+  router:
+    required: true
+
+  centroids:
+    required: true
+    id_column: "zone_code"
+    geometry:
+      required: true
+      type: ["POINT"]
+      crs_epsg: 4326
+      allow_na: false
+    unique_id: true
+
+  routing_parameters:
+    required_fields:
+      - max_trip_duration
+      - max_walk_time
+      - walk_speed
+      - time_window
+      - percentiles
+    constraints:
+      max_trip_duration:
+        type: numeric
+        min: 1
+      walk_speed:
+        type: numeric
+        min: 1
+        max: 10
+      time_window:
+        type: numeric
+        min: 1
+        max: 360
+      percentiles:
+        type: numeric_vector
+        allowed_range: [0, 100]
+
+outputs:
+
+  ttm:
+    required_columns:
+      - from_id
+      - to_id
+      - travel_time_p50
+    min_rows: 1
+    non_negative_columns:
+      - travel_time_p50
+    max_reasonable_minutes: 1000
+    geometry_allowed: false

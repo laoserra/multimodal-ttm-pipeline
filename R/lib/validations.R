@@ -71,22 +71,37 @@ validate_router <- function(router_path, spec) {
 # Output validations
 # ----------------------------
 validate_ttm <- function(dt, spec) {
+  # 1. Check Required Columns
   missing <- setdiff(spec$required_columns, names(dt))
   if (length(missing) > 0) {
     stop("TTM missing columns: ", paste(missing, collapse = ", "))
   }
 
-  if (nrow(dt) < spec$min_rows) {
-    stop("TTM output is empty")
-  }
-
-  for (col in spec$non_negative_columns) {
-    if (any(dt[[col]] < 0, na.rm = TRUE)) {
-      stop("Negative values detected in ", col)
+  # 2. Check Minimum Rows (Only if defined in YAML)
+  if (!is.null(spec$min_rows)) {
+    if (nrow(dt) < spec$min_rows) {
+      stop("TTM output has fewer than ", spec$min_rows, " rows.")
     }
   }
 
-  if (max(dt$travel_time_p50, na.rm = TRUE) > spec$max_reasonable_minutes) {
-    warning("Unusually large travel times detected")
+  # 3. Check Non-Negative Values (Only if defined in YAML)
+  if (!is.null(spec$non_negative_columns)) {
+    for (col in spec$non_negative_columns) {
+      if (col %in% names(dt)) {
+        if (any(dt[[col]] < 0, na.rm = TRUE)) {
+          stop("Negative values detected in column: ", col)
+        }
+      }
+    }
   }
+
+  # 4. Check Reasonableness (Only if column and spec exist)
+  if (!is.null(spec$max_reasonable_minutes) && "travel_time_p50" %in% names(dt)) {
+    max_val <- max(dt$travel_time_p50, na.rm = TRUE)
+    if (is.finite(max_val) && max_val > spec$max_reasonable_minutes) {
+      warning("Unusually large travel times detected: ", max_val, " mins")
+    }
+  }
+
+  return(TRUE)
 }

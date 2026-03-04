@@ -1,25 +1,39 @@
 #!/usr/bin/env Rscript
 
-# R/01_atoc_to_gtfs.R
-
 # ========================================================
-# Transform one ATOC Rail Schedule to GTFS
+# Script: R/011_atoc_to_gtfs.R
+# Project: multimodal-ttm-pipeline
+# Author: Luis Serra
+# Created: 2026-03-04
 # ========================================================
 #
-# Usage:
-#   Run this script from the project root:
+# Transform ONE ATOC Rail Schedule (TTIS) archive to GTFS
 #
-#     Rscript R/01_atoc_to_gtfs.R path/to/ttis_file.zip
+# Description:
+#   - Reads a single TTIS .zip file (ATOC rail timetable)
+#   - Converts it to a GTFS feed
+#   - Writes output to the directory defined in config/pipeline.yaml
+#   - Creates output and log directories if they do not exist
+#
+# Usage (run from project root):
+#
+#   Rscript R/011_atoc_to_gtfs.R path/to/ttis_file.zip
 #
 # Example:
-#     Rscript R/01_atoc_to_gtfs.R data/raw/timetable/atoc/ttis027.zip
+#
+#   Rscript R/011_atoc_to_gtfs.R \
+#     data/raw/timetable/atoc/ttis027.zip
+#
+# Configuration:
+#   - config/pipeline.yaml
 #
 # Notes:
-#   - The pipeline configuration is read from config/pipeline.yaml
-#   - Output and log directories are created automatically
+#   - This script processes exactly ONE TTIS file
+#   - Intended to be called by a higher-level wrapper or workflow
 #
+# ========================================================
 
-# Load packages ------------------------------------------------------------
+# Load packages -------------
 suppressPackageStartupMessages({
   library(UK2GTFS)
   library(dplyr)

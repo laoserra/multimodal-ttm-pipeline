@@ -1,10 +1,34 @@
 #!/usr/bin/env Rscript
 
 # ========================================================
-# 04_adjust_ttm_bike.R
-# --------------------------------------------------------
-# Post-process bicycle TTM by applying mount/dismount
-# adjustment (e.g. +5 minutes).
+# Script: R/04_adjust_ttm_bike.R
+# Project: multimodal-ttm-pipeline
+# Author: Luis Serra
+# Created: 2026-03-04
+# ========================================================
+#
+# Adjust cycling travel time matrix
+#
+# Description:
+#   - Applies correction factors to bike TTM (e.g. +5 minutes, for mount/dismount)
+#   - Adjusts speeds or slope penalties as configured
+#   - Writes corrected TTM output
+#
+# IMPORTANT:
+#   Must be executed via:
+#
+#     bash config/run_03_04_compute_ttm_bike_walk.sh
+#
+#   This ensures:
+#     - Logging is captured
+#     - Dependencies are validated
+#
+# Input:
+#   - Bike TTM from previous step
+#
+# Output:
+#   - Adjusted bike TTM
+#
 # ========================================================
 
 suppressPackageStartupMessages({

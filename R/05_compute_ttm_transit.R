@@ -1,5 +1,32 @@
 #!/usr/bin/env Rscript
 
+# ========================================================
+# Script: R/05_compute_ttm_transit.R
+# Project: multimodal-ttm-pipeline
+# Author: Luis Serra
+# Created: 2026-03-04
+# ========================================================
+#
+# Compute public transport travel time matrix
+#
+# Description:
+#   - Uses R5 routing engine
+#   - Computes multimodal transit OD matrices
+#   - Supports time-window and departure sampling
+#
+# IMPORTANT:
+#   Execute via:
+#
+#     bash scripts/run_05_compute_ttm_transit.sh
+#
+#   The wrapper:
+#     - Ensures correct environment variables
+#
+# Logs:
+#   - logs/ttm/
+#
+# ========================================================
+
 suppressPackageStartupMessages({
   library(r5r)
   library(sf)
@@ -26,7 +53,6 @@ load_centroids <- function(cfg, contract) {
   }
 
   centroids <- st_read(centroids_fp, quiet = TRUE)
-
   validate_centroids(centroids, id_col)
 
   centroids <- st_transform(centroids, 4326)
@@ -55,10 +81,22 @@ main <- function(cfg, dry_run = FALSE) {
   ttm_cfg <- cfg$pipeline$ttm$transit
   router_dir <- cfg$pipeline$routing$router_dir
 
-  validate_router(router_dir, contract$inputs$router)
+  # ---- Initialize Logger ----
+  log_dir <- here(cfg$pipeline$log_dir, cfg$pipeline$ttm$log_dir)
+  log_file <- paste0(cfg$pipeline$ttm$log_file_base, "_transit.log")
 
+  log_append <- make_logger(
+    log_dir = log_dir,
+    log_file = log_file,
+    run_id = run_id
+  )
+
+  # ---- Validation & Network Load ----
+  log_append("Validating router and loading centroids...")
+  validate_router(router_dir, contract$inputs$router)
   centroids <- load_centroids(cfg, contract)
 
+  log_append("Building R5 network (loading network.dat)...")
   r5r_network <- build_network(
     data_path = router_dir,
     verbose = FALSE
@@ -74,7 +112,6 @@ main <- function(cfg, dry_run = FALSE) {
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
   routing_params <- ttm_cfg$routing
-
   routing_params <- lapply(routing_params, function(x) {
     if (is.character(x)) suppressWarnings(as.numeric(x)) else x
   })
@@ -90,13 +127,15 @@ main <- function(cfg, dry_run = FALSE) {
       tz = "UTC"
     )
 
-    message("Processing TOD: ", tod)
+    log_append(paste0(">>> Processing TOD: ", tod, " (", departure_datetime, ")"))
 
     for (i in seq_along(origin_batches)) {
       if (dry_run) {
         message("Dry run: skipping batch ", i)
         next
       }
+
+      batch_start_time <- Sys.time()
 
       base_args <- list(
         r5r_network = r5r_network,
@@ -113,7 +152,7 @@ main <- function(cfg, dry_run = FALSE) {
           do.call(travel_time_matrix, ttm_args)
         },
         error = function(e) {
-          message("Skipping transit for this batch: ", e$message)
+          log_append(paste("Skipping transit for batch", i, ":", e$message), level = "ERROR")
           return(NULL)
         }
       )
@@ -133,15 +172,24 @@ main <- function(cfg, dry_run = FALSE) {
         ttm,
         out_file,
         compression = "zstd",
-        compression_level = 9
+        compression_level = 3
       )
+
+      # --- Log Batch Success ---
+      batch_duration <- round(difftime(Sys.time(), batch_start_time, units = "secs"), 1)
+      log_append(paste0(
+        "Batch ", sprintf("%03d/%03d", i, length(origin_batches)),
+        " | Rows: ", nrow(ttm),
+        " | Time: ", batch_duration, "s"
+      ))
 
       rm(ttm)
       gc()
     }
   }
 
-  message("Transit TTM completed.")
+  log_append("Transit TTM completed successfully.")
+  log_end(log_append, "Transit TTM", run_id)
 }
 
 # ---------------------------------------------------------

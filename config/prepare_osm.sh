@@ -1,11 +1,48 @@
 #!/usr/bin/env bash
 
-# scripts/00_prepare_osm.sh
-
-# Download and prepare Great Britain OSM using osmfilter + osmconvert
-# Reference: https://docs.conveyal.com/prepare-inputs
-
-# MUST be run from the project root (so relative paths in config/pipeline.yaml resolve correctly)
+# ==========================================================
+# Script: config/prepare_osm.sh
+# Project: multimodal-ttm-pipeline
+# Author: Luis Serra
+# Created: 2026-03-04
+# ==========================================================
+#
+# Download and prepare OpenStreetMap data for routing.
+#
+# Description:
+#   - Reads OSM configuration from config/pipeline.yaml
+#   - Downloads the raw PBF extract if missing
+#   - Filters relevant transport features using osmosis
+#   - Produces a routing-ready filtered PBF
+#
+# Data Source:
+#   - OpenStreetMap extract (e.g., Geofabrik Great Britain)
+#   - Reference: https://docs.conveyal.com/prepare-inputs
+#
+# Usage (run from project root):
+#
+#   bash config/prepare_osm.sh
+#
+# Configuration:
+#   - config/pipeline.yaml
+#     Keys required under:
+#       pipeline.network.osm
+#
+# Requirements:
+#   - yq
+#   - wget
+#   - osmosis
+#
+# Output:
+#   - Raw PBF:      pipeline.network.osm.input_file
+#   - Filtered PBF: pipeline.network.osm.output_file
+#
+# Notes:
+#   - Must be executed from the project root
+#   - Safe to re-run (skips existing files)
+#   - Stops immediately on error (set -euo pipefail)
+#
+# ==========================================================
 
 set -euo pipefail
 

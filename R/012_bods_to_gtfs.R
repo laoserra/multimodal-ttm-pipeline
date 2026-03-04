@@ -1,23 +1,37 @@
 #!/usr/bin/env Rscript
 
-# R/02_bods_to_gtfs.R
-
 # ========================================================
-# Transform ONE BODS Bus Timetable GTFS feed
+# Script: R/012_bods_to_gtfs.R
+# Project: multimodal-ttm-pipeline
+# Author: Luis Serra
+# Created: 2026-03-04
 # ========================================================
+#
+# Transform ONE BODS Bus Open Data Service GTFS feed
+#
+# Description:
+#   - Reads a single BODS GTFS .zip file
+#   - Applies required cleaning / restructuring
+#   - Writes processed GTFS output to the directory defined in config/pipeline.yaml
+#   - Creates output and log directories if they do not exist
 #
 # Usage (run from project root):
 #
-#   Rscript ./R/01_bods_to_gtfs.R path/to/bods_file.zip
+#   Rscript R/012_bods_to_gtfs.R path/to/bods_file.zip
 #
 # Example:
-#   Rscript ./R/01_bods_to_gtfs.R data/raw/timetable/busopendata/bod_2024-03-05_21.00.01_gtfs.zip
+#
+#   Rscript R/012_bods_to_gtfs.R \
+#     data/raw/timetable/busopendata/bod_2024-03-05_21.00.01_gtfs.zip
+#
+# Configuration:
+#   - config/pipeline.yaml
 #
 # Notes:
-#   - Configuration is read from config/pipeline.yaml
-#   - Output and log directories are created automatically
 #   - This script processes exactly ONE BODS file
+#   - Designed for use within the multimodal pipeline
 #
+# ========================================================
 
 suppressPackageStartupMessages({
   library(gtfstools)

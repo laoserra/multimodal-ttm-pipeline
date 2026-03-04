@@ -140,10 +140,3 @@ pipeline:
       tools_file: "tools/gtfs-validator/gtfs-validator-v6.0.0.jar"
       version: "6.0.0"
       mode: "offline"
-
-  # ---------------------------
-  # 6. Machine resources
-  # ---------------------------
-  resources:
-    default_memory_subtract: 14
-    default_threads_subtract: 2

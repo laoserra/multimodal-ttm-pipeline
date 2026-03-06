@@ -19,6 +19,9 @@
 #
 #   bash config/run_03_04_compute_ttm_bike_walk.sh
 #
+#   Dry run option:
+#   bash config/run_05_compute_ttm_transit.sh --dry-run
+#
 # Configuration:
 #   - config/pipeline.yaml
 #

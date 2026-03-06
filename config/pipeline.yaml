@@ -74,7 +74,7 @@ pipeline:
       file: "data/processed/osm/great-britain-filtered.osm.pbf"
 
     gtfs:
-      bods_dir: "data/processed/timetable/busopendata/2026-01-27T09-55-12Z/gtfs"
+      bods_dir: "data/processed/timetable/bods_latest/gtfs"
       atoc_dir: "data/processed/timetable/atoc"
 
     pop_weighted_centroids:
@@ -105,7 +105,7 @@ pipeline:
       adjustments:
         mount_adjustment: 5
       output:
-        output_dir: "data/processed/ttm/dz_lsoa/bike"
+        output_dir: "data/processed/ttm/dz_lsoa/bicycle"
 
     walk:
       routing:

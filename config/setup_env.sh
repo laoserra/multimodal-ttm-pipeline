@@ -18,14 +18,9 @@
 #
 # Usage:
 #
-#   Source this script before running routing or TTM steps:
-#
-#     source config/setup_env.sh
-#
-#   or inside Snakemake:
-#
-#     shell:
-#         "source config/setup_env.sh && Rscript R/02_build_router.R"
+#   This script is already called by routing or TTM steps:
+#   but it can be used directly with routing or TTM scripts:
+#       "source config/setup_env.sh && Rscript R/02_build_router.R"
 #
 # Environment Variables Set:
 #
@@ -47,7 +42,7 @@ JAVA_MEM_GB=$((TOTAL_MEM_GB * 3 / 4))
 # Safety floor
 if ((JAVA_MEM_GB < 4)); then JAVA_MEM_GB=4; fi
 
-# 2. Export the "Aggressive" variables
+# 2. Export the variables
 export _JAVA_OPTIONS="-Xmx${JAVA_MEM_GB}G -XX:+UseG1GC"
 export JAVA_MEM_GB=$JAVA_MEM_GB
 

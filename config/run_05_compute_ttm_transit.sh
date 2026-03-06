@@ -18,8 +18,7 @@
 #
 #   bash config/run_05_compute_ttm_transit.sh
 #
-# Usage (if dry running from project root):
-#
+#   Dry Run option:
 #   bash config/run_05_compute_ttm_transit.sh --dry-run
 #
 # Configuration:

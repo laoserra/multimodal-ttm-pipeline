@@ -18,6 +18,9 @@
 #
 #   bash config/run_02_build_router.sh
 #
+#   Dry run option:
+#   bash config/run_02_build_router.sh --dry-run
+#
 # Configuration:
 #   - config/pipeline.yaml
 #

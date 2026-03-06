@@ -3,7 +3,7 @@
 ![Snakemake](https://img.shields.io/badge/Snakemake-≥7.0-brightgreen)
 ![R](https://img.shields.io/badge/R-%3E%3D4.2-blue)
 ![Python](https://img.shields.io/badge/python-3.10-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+[![License: CC0-1.0](https://img.shields.io/badge/License-CC0_1.0-lightgrey.svg)](http://creativecommons.org/publicdomain/zero/1.0/)
 ![Reproducible](https://img.shields.io/badge/reproducible-yes-brightgreen)
 
 ---
@@ -198,4 +198,4 @@ unzip -p your_gtfs.zip calendar.txt | awk -F, '$9 == 20240305 {print $0}' | wc -
 * **Reproducibility:** Guaranteed via version-pinned `renv` (R), `pipx` (Python), and pinned external JAR binaries.
 
 ## 11. License
-This project is licensed under the MIT License – see the [LICENSE](./LICENSE) file for details.
+This project is dedicated to the public domain under the [CC0 1.0 Universal](./LICENSE) license.

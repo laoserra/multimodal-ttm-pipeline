@@ -1,21 +1,7 @@
-# Router (R5)
+# R5 Router Artifacts
 
-This directory contains the **R5 routing network** (`network.dat`) used to compute travel time matrices (TTMs) for multiple transport modes (bike, walk, bus, rail, etc.).
+This directory contains the compiled **R5 routing network** (`network.dat`) used to compute travel time matrices (TTMs) for Great Britain.
 
-## Contents
+## Management
 
-- `network.dat`  
-  Prebuilt R5 routing graph generated from OpenStreetMap and GTFS inputs.
-
-- `router_version.yaml`  
-  Metadata describing how the router was built:
-  - build timestamp (UTC)
-  - `r5r` package version
-  - checksum of OSM + GTFS inputs (used to prevent unnecessary rebuilds)
-
-## How it is built
-
-The router is created by running:
-
-```bash
-Rscript R/02_build_router.R
+While this network is generated via the `R/015_build_router.R` script, it is **strongly recommended** to execute the build via Snakemake. The pipeline automatically manages the dependencies between OSM filtering, GTFS conversion, and the specific memory requirements needed for a GB-wide build.

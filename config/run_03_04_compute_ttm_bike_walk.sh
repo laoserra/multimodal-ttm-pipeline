@@ -11,11 +11,11 @@
 # for WALK and BICYCLE modes.
 #
 # Description:
-#   - Reads TTM modes from config/pipeline.yaml
+#   - Reads TTM modes from config/pipeline.yaml OR from Snakefile
 #   - Runs R/03_compute_ttm_bike_walk.R per mode
 #   - Conditionally runs R/04_adjust_ttm_bike.R for BICYCLE
 #
-# Usage (run from project root):
+# Usage (run from project root, if running outside snakemake):
 #
 #   bash config/run_03_04_compute_ttm_bike_walk.sh
 #
@@ -38,9 +38,24 @@ source config/setup_env.sh
 
 PIPELINE_YAML="config/pipeline.yaml"
 
-# 2. Read config for modes and logging
-MODES_PATH=".pipeline.ttm.modes[]"
-TTM_MODES=$(yq e "$MODES_PATH" "$PIPELINE_YAML")
+# 2. Determine Modes to Process
+# ---------------------------------------------------------
+# Check if an argument was passed (e.g., from Snakemake)
+if [ -n "${1:-}" ]; then
+    echo "▶ Single Mode Detected: Processing only [$1]"
+    TTM_MODES="$1"
+else
+    # Fallback: Read all modes from YAML for independent manual runs
+    echo "▶ No argument detected: Reading all modes from $PIPELINE_YAML"
+    TTM_MODES=$(yq e ".pipeline.ttm.modes[]" "$PIPELINE_YAML")
+fi
+
+# Ensure TTM_MODES is not empty before proceeding
+if [ -z "$TTM_MODES" ]; then
+    echo "❌ Error: No modes found. Check your YAML or command line arguments."
+    exit 1
+fi
+# ---------------------------------------------------------
 
 LOG_DIR=$(yq e ".pipeline.log_dir" "$PIPELINE_YAML")
 TTM_LOG_DIR=$(yq e ".pipeline.ttm.log_dir" "$PIPELINE_YAML")
@@ -52,7 +67,7 @@ mkdir -p "$(dirname "$SYSTEM_ERR_LOG")"
 echo "Started Bike/Walk pipeline at: $(date -u)"
 echo "Detailed logs in: $LOG_DIR/$TTM_LOG_DIR/"
 
-# 3. Run TTM computation
+# 3. Run TTM computation loop
 for MODE in $TTM_MODES; do
     echo "=== Running TTM for mode: $MODE ==="
 

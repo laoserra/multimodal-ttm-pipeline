@@ -97,18 +97,35 @@ The workflow manages data dependencies automatically. If a source GTFS or centro
 
 ```mermaid
 graph TD
-    A[OSM Raw Data] --> B(Prepare & Filter OSM)
-    C[BODS/ATOC GTFS] --> D(Link Latest Timetables)
-    B --> E(Build R5 Router)
-    D --> E
-    E --> F(Compute Walk/Bike TTM)
-    E --> G(Compute Transit TTM)
-    F --> H(Validate Active Modes)
-    G --> I(Validate Transit Modes)
-    H --> J(Pipeline Summary CSV)
-    I --> J
+    %% Input Nodes
+    RawOSM[Raw OSM .pbf] --> OSM[Filtered OSM]
+    RawBODS[Raw BODS .zip] --> BODS_GTFS[Converted BODS GTFS]
+    RawATOC[Raw ATOC .zip] --> ATOC_GTFS[Converted ATOC GTFS]
 
-    style J fill:#f9f,stroke:#333,stroke-width:2px
+    %% Processing
+    OSM --> Router[R5 Router Build]
+    BODS_GTFS --> Router
+    ATOC_GTFS --> Router
+
+    %% TTM Generation
+    Router --> TTM_Active[Active TTMs: Walk/Bike]
+    Router --> TTM_Transit[Transit TTMs: Multiple TODs]
+
+    %% Validation
+    TTM_Active --> Val_A[Validation: Active]
+    TTM_Transit --> Val_T[Validation: Transit]
+
+    %% Output
+    Val_A --> Summary[Pipeline Summary CSV]
+    Val_T --> Summary
+
+    %% Styling
+    style RawOSM fill:#f9f9f9,stroke:#333
+    style RawBODS fill:#f9f9f9,stroke:#333
+    style RawATOC fill:#f9f9f9,stroke:#333
+    style Summary fill:#fff4dd,stroke:#d4a017,stroke-width:2px,color:#000
+    classDef processing fill:#e1f5fe,stroke:#01579b
+    class Router,TTM_Active,TTM_Transit,OSM,BODS_GTFS,ATOC_GTFS processing
 ```
 
 ---
@@ -119,6 +136,8 @@ graph TD
 | Command | Result |
 | :--- | :--- |
 | `snakemake --cores 1` | Standard execution (atomic writes ensures data integrity). |
+| `snakemake --cores 1 --rerun-incomplete` | Standard execution. Resumes safely if a previous run was interrupted. |
+| `snakemake --until convert_atoc_to_gtfs convert_bods_to_gtfs --cores 4` | Intermediate Stop: Runs only Step 0. Use this to manually verify GTFS coverage before committing to heavy TTM runs. |
 | `snakemake -p` | Prints the exact shell commands (useful for path debugging). |
 | `snakemake --report r.html` | Generates a professional HTML report with stats and code snippets. |
 | `snakemake --dag \| dot -Tpng > dag.png` | Generates the visual dependency graph for the current config. |

@@ -8,14 +8,23 @@ import yaml
 with open("config/pipeline.yaml", "r") as f:
     config = yaml.safe_load(f)
 
+# --- Ensure directory structure exists on startup ---
+os.makedirs(config['pipeline']['network']['gtfs']['atoc']['output_dir'], exist_ok=True)
+os.makedirs(config['pipeline']['network']['gtfs']['bods']['output_dir'], exist_ok=True)
+os.makedirs("data/processed/timetable", exist_ok=True)
+
 MODES = [m.lower() for m in config['pipeline']['ttm']['modes']]
 TODS = list(config['pipeline']['ttm']['transit']['departure_times'].keys())
 
+# --- NEW: Automatically find raw files to process ---
+# This looks into your data/raw folders for any .zip files
+RAW_BODS_FILES, = glob_wildcards("data/raw/timetable/busopendata/{file}.zip")
+RAW_ATOC_FILES, = glob_wildcards("data/raw/timetable/atoc/{file}.zip")
+
 # --------------------------------------------------
-# Helper: active TTM validation outputs
+# Helper: final outputs
 # --------------------------------------------------
 def get_final_outputs():
-    """Build the full list of files we want to exist at the end."""
     outputs = [
         config['pipeline']['network']['osm']['output_file'],
         os.path.join(config['pipeline']['routing']['router_dir'], "network.dat")
@@ -31,9 +40,7 @@ def get_final_outputs():
         path = config['pipeline']['ttm']['transit']['output']['output_dir']
         outputs.append(os.path.join(path, f"ttm_transit_{tod}_validation_passed.txt"))
 
-    # Add the final CSV summary
     outputs.append("data/processed/ttm/pipeline_summary.csv")
-
     return outputs
 
 # --------------------------------------------------
@@ -41,6 +48,33 @@ def get_final_outputs():
 # --------------------------------------------------
 rule all:
     input: get_final_outputs()
+
+# --------------------------------------------------
+# Step 0: GTFS Conversion
+# --------------------------------------------------
+
+rule convert_atoc_to_gtfs:
+    input:
+        zip = "data/raw/timetable/atoc/{file}.zip"
+    output:
+        # We expect a .gtfs.zip in the processed folder
+        # Note: R script defines the output path internally via config
+        gtfs = os.path.join(config['pipeline']['network']['gtfs']['atoc']['output_dir'], "{file}.gtfs.zip")
+    log: "logs/gtfs/atoc_{file}.log"
+    shell:
+        "Rscript R/011_atoc_to_gtfs.R {input.zip} > {log} 2>&1"
+
+rule convert_bods_to_gtfs:
+    input:
+        zip = "data/raw/timetable/busopendata/{file}.zip"
+    output:
+        # BODS script creates a timestamped run_id folder.
+        # To make Snakemake happy, we touch a 'done' flag in the parent dir
+        # because we can't predict the timestamped folder name exactly.
+        flag = os.path.join(config['pipeline']['network']['gtfs']['bods']['output_dir'], "{file}.done")
+    log: "logs/gtfs/bods_{file}.log"
+    shell:
+        "Rscript R/012_bods_to_gtfs.R {input.zip} > {log} 2>&1 && touch {output.flag}"
 
 # --------------------------------------------------
 # Step 1: Prepare OSM
@@ -58,14 +92,28 @@ rule prepare_osm:
 # --------------------------------------------------
 rule link_latest_bods:
     input:
+        flags = expand(os.path.join(config['pipeline']['network']['gtfs']['bods']['output_dir'], "{file}.done"), file=RAW_BODS_FILES),
         parent = config['pipeline']['network']['gtfs']['bods']['output_dir']
     output:
+        # Wrap back in directory()
         link = directory("data/processed/timetable/bods_latest")
     shell:
         """
-        LATEST=$(ls -td {input.parent}*/ | head -1)
+        # 1. Find the latest folder
+        LATEST=$(ls -td {input.parent}/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*/ | head -1)
+
+        if [ -z "$LATEST" ]; then
+            echo "❌ Error: No timestamped BODS folders found."
+            exit 1
+        fi
+
+        # 2. Force remove any existing file/link
         rm -rf {output.link}
-        ln -s "$LATEST" {output.link}
+
+        # 3. Create a RELATIVE symlink
+        ln -snfr "$LATEST" {output.link}
+
+        echo "✅ Link created: $(ls -ld {output.link})"
         """
 
 # --------------------------------------------------
@@ -74,12 +122,12 @@ rule link_latest_bods:
 rule build_router:
     input:
         osm = config['pipeline']['network']['osm']['output_file'],
-        bods = config['pipeline']['routing']['gtfs']['bods_dir'],
-        atoc = config['pipeline']['routing']['gtfs']['atoc_dir']
+        bods = "data/processed/timetable/bods_latest",
+        atoc = expand(os.path.join(config['pipeline']['network']['gtfs']['atoc']['output_dir'], "{file}.gtfs.zip"), file=RAW_ATOC_FILES)
     output:
         dat = os.path.join(config['pipeline']['routing']['router_dir'], "network.dat"),
         meta = os.path.join(config['pipeline']['routing']['router_dir'], "router_version.yaml")
-    threads: 99  # Allows wrapper to use all cores if user runs with --cores >1
+    threads: 99
     log: "logs/router/build.log"
     shell:
         "bash config/run_02_build_router.sh 2> {log}"
